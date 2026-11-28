@@ -148,7 +148,7 @@ def show_model_card(lang: str = "en") -> None:
     if lang not in SUPPORTED_LANGUAGES:
         raise ValueError(f'Unsupported language "{lang}"')
 
-    with as_file(files(__package__) / lang / f"data/ModelCard.{lang}.md") as p:
+    with as_file(files(__package__) / lang / f"data/ModelCard.parser.{lang}.md") as p:
         if not p.exists():
             raise FileNotFoundError(f"Could not find Model Card at {p}")
 
