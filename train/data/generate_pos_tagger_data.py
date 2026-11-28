@@ -435,10 +435,22 @@ if __name__ == "__main__":
         training_data.append((original_sentence, tokens, tags, deps))
 
     # Store in database.
-    print("Storing parsed sentences in 'train/data/pos_deps.sqlite3'.")
-    with sqlite3.connect(
-        base_path / "pos_deps.sqlite3", detect_types=sqlite3.PARSE_DECLTYPES
-    ) as conn:
+    db_path = base_path / "pos_deps.sqlite3"
+    if not db_path.exists():
+        with sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES) as conn:
+            c = conn.cursor()
+            c.execute("""CREATE TABLE "en" (
+                            "id"    INTEGER,
+                            "sentence"  TEXT NOT NULL,
+                            "tokens"    JSON NOT NULL,
+                            "tags"  JSON NOT NULL,
+                            "deps"  JSON NOT NULL,
+                            PRIMARY KEY("id")
+                        )
+            """)
+
+    print(f"Storing parsed sentences in '{db_path}'.")
+    with sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES) as conn:
         c = conn.cursor()
         c.execute("DELETE FROM en")
         c.executemany(
