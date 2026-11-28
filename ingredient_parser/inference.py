@@ -46,6 +46,13 @@ PROHIBITED_TRANSITIONS = {
     },
 }
 
+WEIGHT_DTYPES = {
+    "float32": np.float32,
+    "int32": np.int32,
+    "int16": np.int16,
+    "int8": np.int8,
+}
+
 
 class NumpyCRFInference:
     """Class to performance inference using trained CRF model for ingredient sentence
@@ -291,12 +298,12 @@ class NumpyCRFInference:
             data = json.loads(gzip.decompress(f.read()))
 
         self.model = NumpyViterbiInference(
-            features=data["attributes"],
             labels=data["labels"],
             feature_weights=data["state_features"],
             transition_weights=data["transitions"],
             scale_factor=data["quantization_scale"],
             zero_offset=data["quantization_zero_offset"],
+            dtype=WEIGHT_DTYPES.get(data["weight_dtype"], np.float32),
         )
 
     def _guess_ingredient_name(
@@ -702,63 +709,59 @@ class NumpyCRFInference:
 class NumpyViterbiInference:
     def __init__(
         self,
-        features: dict[str, int],
         labels: dict[str, int],
-        feature_weights: dict[str, float],
-        transition_weights: dict[str, float],
+        feature_weights: dict[str, dict[str, float | int]],
+        transition_weights: dict[str, dict[str, float | int]],
         scale_factor: float,
         zero_offset: float,
+        dtype: np.dtype,
     ) -> None:
         """
         Parameters
         ----------
-        features : dict[str, int]
-            Dict mapping feature string to index.
         labels : dict[str, int]
             Dict mapping label string to index.
-        feature_weights : dict[str, float]
+        feature_weights : dict[str, dict[str, int | float]]
             Dict of weights for each feature-label combination.
-        transition_weights : dict[str, float]
+        transition_weights : dict[str, dict[str, int | float]]
             Dict of weights for each label-label transition.
         scale_factor : float
             Quantization scale factor.
         zero_offset : float
             Quantization zero offset.
+        weight_dtype : np.dtype
+            Data type of weights.
         """
         self.label_to_idx = labels
         self.idx_to_label = {idx: label for label, idx in self.label_to_idx.items()}
         self.n_labels = len(labels)
-        self.features_to_idx = features
-        self.n_features = len(features)
+        self.n_features = len(feature_weights)
         self.scale_factor = scale_factor
         self.zero_offset = zero_offset
 
         self._set_constraint_label_idx()
         self.transition_constraint_mask = None
 
-        # Determine data type for weights
-        if isinstance(next(iter(feature_weights.values())), int):
-            dtype = np.int32
-        else:
-            dtype = np.float32
-
         # Create a NumPy matrix with size (n_features, n_labels) and populate with the
         # weights.
+        # Build the dict mapping feature to index at the same time.
+        self.features_to_idx = {}
         self.emission_weights = np.zeros((self.n_features, self.n_labels), dtype=dtype)
-        for feat, weight in feature_weights.items():
-            feature, label = feat.split("\u001f")
-            feature_idx = self.features_to_idx[feature]
-            label_idx = self.label_to_idx[label]
-            self.emission_weights[feature_idx, label_idx] = weight
+        for feature, label_weight in feature_weights.items():
+            feature_idx = len(self.features_to_idx)
+            self.features_to_idx[feature] = feature_idx
+            for label, weight in label_weight.items():
+                label_idx = self.label_to_idx[label]
+                self.emission_weights[feature_idx, label_idx] = weight
 
         # Create a NumPy matrix with size (n_labels, n_labels) and populate with the
         # weights.
         self.transition_weights = np.zeros((self.n_labels, self.n_labels), dtype=dtype)
-        for feat, weight in transition_weights.items():
-            prev_label, current_label = feat.split("\u001f")
+        for prev_label, label_weights in transition_weights.items():
             prev_label_idx = self.label_to_idx[prev_label]
-            current_label_idx = self.label_to_idx[current_label]
-            self.transition_weights[prev_label_idx, current_label_idx] = weight
+            for current_label, weight in label_weights.items():
+                current_label_idx = self.label_to_idx[current_label]
+                self.transition_weights[prev_label_idx, current_label_idx] = weight
 
         # Calculate the de-quantized transition weights now because these do not change.
         self.dq_transition_weights = self._dequantize_affine(self.transition_weights)
