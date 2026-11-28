@@ -87,7 +87,7 @@ Training the tagger
 
 #. Generate the training data
 
-... code::
+.. code::
 
     $ python generate_pos_tagger_data.py
 
@@ -96,7 +96,7 @@ This requires installing spaCy and the **en_core_web_trf** model.
 
 #. Train the tagger model
 
-... code::
+.. code::
 
     $ python train.py train --model tagger --database train/data/pos_deps.sqlite3
     [INFO] (tagger_utils) Loading training data.
