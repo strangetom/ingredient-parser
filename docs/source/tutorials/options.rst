@@ -98,7 +98,7 @@ If set to **True**, the :class:`IngredientAmount <ingredient_parser.dataclasses.
 
     This keyword argument will be removed in a future version.
 
-    Use the ``volumetric_units_system="imperial"`` for the same functionality.
+    Use ``volumetric_units_system="imperial"`` for the same functionality.
 
 Default: **False**
 
