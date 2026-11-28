@@ -31,7 +31,7 @@ from ._constants import (
     PREPARED_INGREDIENT_TOKENS,
     SINGULAR_TOKENS,
     STOP_WORDS,
-    STRING_NUMBERS_REGEXES,
+    STRING_NUMBERS,
 )
 from ._utils import (
     combine_quantities_split_by_and,
@@ -179,7 +179,9 @@ class PostProcessor:
         self.separate_names = separate_names
         self.discard_isolated_stop_words = discard_isolated_stop_words
         self.string_units = string_units
-        self.volumetric_units_system = volumetric_units_system
+        self.volumetric_units_system: Literal[
+            "us_customary", "imperial", "metric", "australian", "japanese"
+        ] = volumetric_units_system
         self.foundation_foods = foundation_foods
         self.consumed = []
 
@@ -362,8 +364,9 @@ class PostProcessor:
         B_NAME_TOK and all following I_NAME_TOK up to the next label that is not
         I_NAME_TOK or PUNC are grouped.
 
-        All consecutive NAME_MOD labels are grouped.
         All consecutive NAME_VAR labels are grouped.
+        All consecutive NAME_MOD and PUNC labels are grouped, until a NAME_SEP is
+        encountered.
 
         A NAME_SEP label starts a new group.
 
@@ -383,27 +386,35 @@ class PostProcessor:
         current_group = []
         prev_label = None
         for idx, label in enumerate(name_labels):
-            # Start new group on NAME_SEP name label
             if label == "NAME_SEP":
+                # Start new group on NAME_SEP name label
                 if current_group:
                     name_groups.append(current_group)
                 current_group = []
-            # Start new group for new "B_*" name label
             elif label.startswith("B_"):
+                # Start new group for new "B_*" name label
                 if current_group:
                     name_groups.append(current_group)
                 current_group = [(idx, label)]
-            # Start new group if encountering new NAME_MOD or NAME_VAR, or append to
-            # current group if previous label was the same as current label.
-            elif label in ["NAME_MOD", "NAME_VAR"]:
+            elif label == "NAME_VAR":
+                # If the previous label was also NAME_VAR, then continue existing group.
+                # Otherwise start a new group.
                 if prev_label == label:
                     current_group.append((idx, label))
                 else:
                     if current_group:
                         name_groups.append(current_group)
                     current_group = [(idx, label)]
-            # Must be an I_NAME_TOK or PUNC label, so append to current group
+            elif label == "NAME_MOD":
+                # Continue with same group the current group starts with NAME_MOD.
+                if current_group and current_group[0][1] == "NAME_MOD":
+                    current_group.append((idx, label))
+                else:
+                    if current_group:
+                        name_groups.append(current_group)
+                    current_group = [(idx, label)]
             else:
+                # Must be an I_NAME_TOK or PUNC label, so append to current group
                 current_group.append((idx, label))
 
             prev_label = label
@@ -448,6 +459,13 @@ class PostProcessor:
         last_encountered_name = None
         last_encountered_name_used = False
 
+        # Keep track of NAME_MOD groups that need to be prepended to previously
+        # constructed names.
+        # When we encounter a TOK or VAR group, we will apply the pending NAME_MOD
+        # groups to all names in the constructed_names list and then clear the list
+        # of pending NAME_MOD groups before processing the TOK or VAR group.
+        pending_name_mod_groups = []
+
         # Iterate from last to first BIO group
         for group in reversed(name_groups):
             current_group_idx, labels = zip(*group)
@@ -459,11 +477,27 @@ class PostProcessor:
                 if last_encountered_name and not last_encountered_name_used:
                     constructed_names.append(last_encountered_name)
 
+                if pending_name_mod_groups:
+                    # If there are any pending NAME_MOD groups, apply them and then
+                    # clear the list.
+                    constructed_names = self._apply_name_mod_groups(
+                        constructed_names, pending_name_mod_groups, name_idx
+                    )
+                    pending_name_mod_groups = []
+
                 # Set current group to last_encountered_name group.
                 last_encountered_name = current_group_idx
                 last_encountered_name_used = False
 
             elif current_label == "VAR":
+                if pending_name_mod_groups:
+                    # If there are any pending NAME_MOD groups, apply them and then
+                    # clear the list.
+                    constructed_names = self._apply_name_mod_groups(
+                        constructed_names, pending_name_mod_groups, name_idx
+                    )
+                    pending_name_mod_groups = []
+
                 # Prepend this group to last encountered NAME group
                 if last_encountered_name:
                     constructed_names.append(current_group_idx + last_encountered_name)
@@ -481,21 +515,63 @@ class PostProcessor:
                     constructed_names.append(last_encountered_name)
                     last_encountered_name_used = True
 
-                # Prepend this group to all constructed names so far
-                constructed_names = [
-                    current_group_idx + name
-                    if not self._is_mixture_phrase(name, name_idx)
-                    else name
-                    for name in constructed_names
-                ]
+                # Store group in pending list.
+                pending_name_mod_groups.append(current_group_idx)
 
         # If we've iterated through all BIO groups and haven't used
         # last_encountered_name, add it to constructed_names now.
         if last_encountered_name and not last_encountered_name_used:
             constructed_names.append(last_encountered_name)
 
+        if pending_name_mod_groups:
+            # If there are any pending NAME_MOD groups, apply them and then clear
+            # the list.
+            constructed_names = self._apply_name_mod_groups(
+                constructed_names, pending_name_mod_groups, name_idx
+            )
+
         # Return reversed list, so names are in the order they appear in sentence.
-        return list(reversed(constructed_names))
+        return [list(name) for name in reversed(constructed_names)]
+
+    def _apply_name_mod_groups(
+        self,
+        names: list[tuple[int, ...]],
+        name_mod_groups: list[tuple[int, ...]],
+        name_idx: list[int],
+    ) -> list[tuple[int, ...]]:
+        """Apply name_mod_groups to all names by prepending the name_mod_group to the
+        name.
+
+        We do not apply name_mod_groups to names that are mixture phrases (e.g. a mix,
+        a mixture) because these won't make sense.
+
+        Parameters
+        ----------
+        names : list[tuple[int, ...]]
+            List of names defined by their token indices.
+        name_mod_groups : list[tuple[int, ...]]
+            List of NAME_MOD groups, defined by their token indices.
+        name_idx : list[int]
+            List of indices of NAME tokens.
+
+        Returns
+        -------
+        list[tuple[int, ...]]
+            List of names with NAME_MOD groups prepended.
+        """
+        prepended = []
+        for i, group in enumerate(name_mod_groups):
+            for name in names:
+                if self._is_mixture_phrase(name, name_idx):
+                    # Don't prepend name with name_mod_group if the name is a mixture
+                    # phrase. We only do this for the first name_mod_group because
+                    # otherwise we would duplicate this name as many times as there are
+                    # name_mod_groups.
+                    if i == 0:
+                        prepended.append(name)
+                else:
+                    prepended.append(group + name)
+        return prepended
 
     def _is_mixture_phrase(
         self, phrase_indices: tuple[int, ...], name_idx: list[int]
@@ -518,6 +594,7 @@ class PostProcessor:
             ("a", "mixture"),
             ("a", "mix"),
             ("a", "combination"),
+            ("any", "combination"),
         ]
 
         phrase = tuple(self.tokens[name_idx[i]].text for i in phrase_indices[:2])
@@ -588,6 +665,14 @@ class PostProcessor:
             token_idx = [name_idx[idx] for idx in group]
 
             if merge_with_next and merge_with_next_idx:
+                logger.debug(
+                    (
+                        "Merging names at indices: %s and %s because the first group "
+                        "ended with a DT, IN or JJ part of speech tag."
+                    ),
+                    merge_with_next_idx,
+                    token_idx,
+                )
                 token_idx = [*merge_with_next_idx, *token_idx]
 
             if self._last_non_punc_token_pos(token_idx) in {"DT", "IN", "JJ"}:
@@ -1021,37 +1106,6 @@ class PostProcessor:
             idx for idx in chain.from_iterable(indices) if idx not in idx_to_discard
         ]
 
-    def _replace_string_numbers(self, text: str) -> str:
-        """Replace string numbers (e.g. one, two) with numeric values (e.g. 1, 2).
-
-        Parameters
-        ----------
-        text : str
-            Ingredient sentence.
-
-        Returns
-        -------
-        str
-            Ingredient sentence with string numbers replace with numeric values.
-
-        Examples
-        --------
-        >>> p = PreProcessor("")
-        >>> p._replace_string_numbers("three large onions")
-        "3 large onions"
-
-        >>> p = PreProcessor("")
-        >>> p._replace_string_numbers("twelve bonbons")
-        "12 bonbons"
-        """
-        # STRING_NUMBER_REGEXES is a dict where the values are a tuple of the compiled
-        # regular expression for matching a string number e.g. 'one', 'two' and the
-        # substitution numerical value for that string number.
-        for regex, substitution in STRING_NUMBERS_REGEXES.values():
-            text = regex.sub(rf"{substitution}", text)
-
-        return text
-
     def _convert_string_number_qty(self) -> None:
         """Convert QTY tokens that are string numbers to numeric values.
 
@@ -1067,7 +1121,7 @@ class PostProcessor:
         """
         for t in self.tokens:
             if t.label == "QTY":
-                self.tokens[t.index].text = self._replace_string_numbers(t.text)
+                self.tokens[t.index].text = STRING_NUMBERS.get(t.text, t.text)
 
         QTY_idx = [t.index for t in self.tokens if t.label == "QTY"]
 
