@@ -124,7 +124,7 @@ def train_tagger_model(
     trainer.train(
         tokenised_sentences=tokens_train,
         truth=tags_train,
-        n_iter=5,
+        n_iter=20,
         min_feat_updates=5,
         min_abs_weight=0,
         quantize_bits=8,
