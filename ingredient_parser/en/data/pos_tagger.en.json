@@ -1,0 +1,11 @@
+{
+    "datetime": "2026-11-28T12:29:20.217695",
+    "n_iter": 20,
+    "min_feat_updates": 5,
+    "min_abs_weight": 0,
+    "quantize_bits": 8,
+    "make_tag_dict": true,
+    "tag_dict_frequency_threshold": 20,
+    "tag_dict_ambiguity_threshold": 1,
+    "sha256": "fdc3a7ac1cd9c0a7588561b81f633168f7ca2678414f201bfd4fc36e05e17330"
+}
