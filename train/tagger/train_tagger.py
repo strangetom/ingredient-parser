@@ -37,6 +37,16 @@ from .tagger_utils import (
 
 logger = logging.getLogger(__name__)
 
+MODEL_HYPERPARAMETERS = {
+    "n_iter": 20,
+    "min_feat_updates": 5,
+    "min_abs_weight": 0,
+    "quantize_bits": 8,
+    "make_tag_dict": True,
+    "tag_dict_frequency_threshold": 20,
+    "tag_dict_ambiguity_threshold": 1,
+}
+
 
 def train_tagger_model(
     vectors: DataVectors,
@@ -124,15 +134,13 @@ def train_tagger_model(
     trainer.train(
         tokenised_sentences=tokens_train,
         truth=tags_train,
-        n_iter=20,
-        min_feat_updates=5,
-        min_abs_weight=0,
-        quantize_bits=8,
-        make_tag_dict=True,
-        tag_dict_frequency_threshold=20,
-        tag_dict_ambiguity_threshold=1,
+        **MODEL_HYPERPARAMETERS,
     )
     trainer.save(save_model)
+    config_file = trainer.write_model_config(
+        save_model,
+        hyperparameters=MODEL_HYPERPARAMETERS,
+    )
 
     # Create PerceptronTagger object for evaluation.
     tagger = PerceptronTagger(save_model)
@@ -167,7 +175,7 @@ def train_tagger_model(
 
     if not keep_model:
         save_model.unlink(missing_ok=True)
-        # config_file.unlink(missing_ok=True)
+        config_file.unlink(missing_ok=True)
 
     return stats
 

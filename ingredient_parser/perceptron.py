@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 
 import gzip
+import hashlib
 import io
 import json
 import logging
 import random
 from collections import defaultdict
 from contextlib import contextmanager
+from datetime import datetime
 from itertools import chain
 from pathlib import Path
 from typing import ClassVar, Iterator
@@ -942,3 +944,38 @@ class PerceptronTagger:
         with gzip.GzipFile(path, mode="wb", mtime=0) as gz:
             with io.TextIOWrapper(gz, encoding="utf-8") as f:
                 json.dump(model, f)
+
+    def write_model_config(
+        self, model_path: Path, hyperparameters: dict[str, bool | int | float]
+    ) -> Path:
+        """Write configuration JSON file detail model parameters.
+
+        Parameters
+        ----------
+        model_file : Path
+            Path to model file to generate config for.
+        hyperparameters : dict[str, None | int | float | bool]
+            Dict of model hyperparameters to include in config.
+
+        Returns
+        -------
+        Path
+            Config file path.
+        """
+        if model_path.suffix == ".gz" and model_path.stem.endswith(".json"):
+            # Strip suffix (to remove '.gz').
+            config_file = model_path.with_suffix("")
+        else:
+            config_file = model_path.with_suffix(".json")
+
+        config = {}
+        config["datetime"] = datetime.now().isoformat()
+        config.update(hyperparameters)
+
+        with open(model_path, "rb", buffering=0) as f:
+            config["sha256"] = hashlib.file_digest(f, "sha256").hexdigest()
+
+        with open(config_file, "w") as f:
+            json.dump(config, f, indent=4)
+
+        return config_file
