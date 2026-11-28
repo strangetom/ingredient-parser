@@ -736,7 +736,6 @@ class PreProcessor:
         for i, (text, pos) in enumerate(pos_tag(tokenize(sentence))):
             # Pre-compute these once because we need them in multiple places.
             token_is_numeric = is_numeric(text)
-            lower_text = text.lower()
 
             # Convert tokens:
             # * Singularise units, keeping track of indices of singularised tokens
@@ -750,27 +749,9 @@ class PreProcessor:
             else:
                 feat_text = text
 
-            # Get part of speech tag, with overrides for certain tokens.
             if token_is_numeric:
+                # Force numeric tokens to have "CD" tag.
                 pos = "CD"
-            elif lower_text in ["c", "g"]:
-                # Special cases for c (cup) and g (gram).
-                pos = "NN"
-            elif lower_text in ["and/or", "or", "and"]:
-                # Force 'and/or' tag to conjunction.
-                # Force OR tag to conjunction.
-                pos = "CC"
-            elif lower_text == "e.g.":
-                # Force "e.g." tag to preposition/subordinating conjunction .
-                pos = "IN"
-            elif lower_text == "/":
-                # Force "/" to have SYM tag.
-                pos = "SYM"
-            elif lower_text == "in" and i > 0 and tokens[i - 1].feat_text == "!num":
-                # If the text is "in" and the previous token is a number then this is
-                # mostly likely to be the abbreviation of inches rather than the
-                # preposition.
-                pos = "NN"
 
             features = TokenFeatures(
                 stem=stem(feat_text),
