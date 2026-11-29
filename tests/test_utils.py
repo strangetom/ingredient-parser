@@ -161,6 +161,10 @@ class Test_convert_to_pint_unit:
             convert_to_pint_unit("teaspoon", volumetric_units_system="metric")
             == UREG("metric_teaspoon").units
         )
+        assert (
+            convert_to_pint_unit("can", volumetric_units_system="metric")
+            == UREG("metric_can").units
+        )
 
     def test_australian_units(self):
         """
