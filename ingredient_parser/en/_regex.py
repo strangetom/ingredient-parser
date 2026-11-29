@@ -152,3 +152,17 @@ PLURAL_UNIT_PATTERN = re.compile(r"\w+")
 # This is used when calculating the word_shape feature to collapse runs of consecutive
 # identical characters down to a maximum run length of 3.
 WORD_SHAPE_RUN_PATTERN = re.compile(r"(.)\1{3,}")
+
+# Regular expressions to catch "no. <number> can" or "number <number> can", based on the
+# 2025 USDA AMS Technical Procedures (page 65). Since this is a fairly niche corner
+# case, the goal is just to catch the most likely can sizes to be seen in a recipe.
+# e.g. "No. 1 can", "number 2 can", "No 2 1/2 cans" etc.
+NUMBER_CAN_PATTERN = re.compile(
+    r"((n(o\.?|umber) +(\d+(\.\d)?|\d*#\d\$\d))|#((\d+(\.\d)?)|\d*#\d\$\d)) +cans?",
+    re.I,
+)
+# e.g. "1 can (No. 1)", "2 cans (#300)" etc.
+CAN_NUMBER_PATTERN = re.compile(
+    r"cans? \(((n(o\.?|umber) +(\d+(\.\d)?|\d*#\d\$\d))|#((\d+(\.\d)?)|\d*#\d\$\d))\)",
+    re.I,
+)

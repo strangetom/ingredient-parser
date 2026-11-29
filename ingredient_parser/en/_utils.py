@@ -38,6 +38,9 @@ VOLUMETRIC_UNITS_W_ALTERNATIVES = {
         "australian": "metric_cup",
         "metric": "metric_cup",
     },
+    "can": {
+        "metric": "metric_can",
+    },
     "floz": {
         "imperial": "imperial_fluid_ounce",
     },
