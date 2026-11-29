@@ -2,7 +2,7 @@
 
 import logging
 from collections import defaultdict
-from itertools import chain, groupby
+from itertools import chain
 
 import nltk
 
@@ -59,16 +59,12 @@ class SentenceStructureFeatures:
     """
 
     # RegexpParser to detect multi-ingredient phrases.
-    # Each phrase is made of noun/adjective chunks, separated by a conjunction or
-    # punctuation and ending with a noun.
+    # Each phrase is made of "items", separated by a conjunction or
+    # punctuation and ending with a final item.
     mip_parser = nltk.RegexpParser(
         r"""
-        # Extended multi-ingredient phrase containing of 3 ingredients
-        # w, x or y z
-        EMIP: {<NN.*|JJ.*|VB.*>+<,><NN.*|JJ.*|VB.*>+<,>?<CC><DT|NN.*|JJ.*|VB.*>*<NN.*>}
-        # Multi-ingredient phrase containing of 2 ingredients
-        # x or y z
-        MIP: {<NN.*|JJ.*|VB.*>+<CC><DT|NN.*|JJ.*|VB.*>*<NN.*>}
+        ITEM: {<DT>?<NN.*|JJ.*|VB.*>+}
+        MIP: {(<ITEM><,>)*<ITEM><,>?<CC><ITEM>}
         """
     )
 
@@ -165,7 +161,9 @@ class SentenceStructureFeatures:
     def _get_subtree_indices(
         self, parent_tree: nltk.Tree, labels: list[str]
     ) -> list[tuple[list[int], str]]:
-        """Get the indices of a subtree in the parent tree.
+        """Get the indices of a subtree in the parent tree with given label.
+
+        This function only looks at direct children of parent_tree.
 
         Parameters
         ----------
@@ -199,8 +197,41 @@ class SentenceStructureFeatures:
 
         return list(zip(indices, subtree_labels))
 
+    def _get_subtrees(
+        self, parent_tree: nltk.Tree, labels: list[str]
+    ) -> list[tuple[nltk.Tree, int]]:
+        """Get subtrees with given label from parent_tree.
+
+        This function only looks at direct children of parent_tree.
+
+        Parameters
+        ----------
+        parent_tree : nltk.Tree
+            Parent tree to find indices of subtree within.
+        labels : list[str]
+            Labels of subtrees to find indices of.
+
+
+        Returns
+        -------
+        list[tuple[nltk.Tree, int]]
+            List of tuples containing the subtree and it's starting index in the
+            parent_tree.
+        """
+        subtrees = []
+        leaf_idx = 0
+        for child in parent_tree:
+            if isinstance(child, nltk.Tree):
+                if child.label() in labels:
+                    subtrees.append((child, leaf_idx))
+                leaf_idx += len(child.leaves())
+            else:
+                leaf_idx += 1
+
+        return subtrees
+
     def _cc_is_not_or(
-        self, text_pos: list[tuple[str, str]], indices: list[int]
+        self, text_pos: list[tuple[str, str]], indices: list[int] | None = None
     ) -> bool:
         """Return True if conjunction in phrase is not "or".
 
@@ -208,16 +239,21 @@ class SentenceStructureFeatures:
         ----------
         text_pos : list[tuple[str, str]]
             List of (text, pos) tuples.
-        indices : list[int]
+        indices : list[int] | None, optional
             Indices of tokens in phrase.
+            If None, the entirety of text_pos is checked.
 
         Returns
         -------
         bool
             True if phrase conjunction is not "or".
         """
-        text = [text_pos[i][0] for i in indices]
-        pos = [text_pos[i][1] for i in indices]
+        if indices:
+            text = [text_pos[i][0] for i in indices]
+            pos = [text_pos[i][1] for i in indices]
+        else:
+            text = [text for text, _ in text_pos]
+            pos = [pos for _, pos in text_pos]
         try:
             cc_index = pos.index("CC")
             if text[cc_index].lower() not in OR_TOKENS:
@@ -247,7 +283,7 @@ class SentenceStructureFeatures:
         # mip_phrases is a list of phrases, where each phrases comprises a list of the
         # token indices and the label of the type of phrase (MIP, EMIP).
         # This is convenient to keep for testing purposes.
-        self.mip_phrases: list[tuple[list[int], str]] = []
+        self.mip_phrases: list[tuple[list[int], ...]] = []
 
         # Define default MIP features for all tokens.
         mip_features: list[FeatureDict] = [
@@ -267,127 +303,61 @@ class SentenceStructureFeatures:
         text_pos = [(token.text, token.pos_tag) for token in tokenized_sentence]
         parsed = self.mip_parser.parse(text_pos)
         logger.debug("MIP parser: \n%s", parsed)
-        for indices, label in self._get_subtree_indices(parsed, ["EMIP", "MIP"]):  # type: ignore
-            # If the conjunction is not "or", skip
-            if self._cc_is_not_or(text_pos, indices):
+        for mip, start_index in self._get_subtrees(parsed, ["MIP"]):  # type: ignore
+            # If the conjunction in the MIP is not "or", skip.
+            if self._cc_is_not_or(mip.leaves()):
+                continue
+
+            items = [item for item, _ in self._get_subtree_indices(mip, ["ITEM"])]
+            # Add start_index offset to all indices in items.
+            items = [[index + start_index for index in item] for item in items]
+
+            # If the last token of the last element is not a noun, skip.
+            if not tokenized_sentence[items[-1][-1]].pos_tag.startswith("N"):
                 continue
 
             # Remove first unit or size from the beginning of the phrase
-            first = tokenized_sentence[indices[0]].text.lower()
-            if first in self._units or first in SIZES:
-                indices = indices[1:]
+            first_token = tokenized_sentence[items[0][0]].text.lower()
+            if first_token in self._units or first_token in SIZES:
+                items[0] = items[0][1:]
+                start_index += 1
 
-            # If phrase is empty, skip.
-            if not indices:
+            if not items[0]:
+                # If the first item now contains zero items after removing any leading
+                # units or sizes, then this is not a MIP.
                 continue
 
-            # If first index is now a conjunction, skip.
-            if tokenized_sentence[indices[0]].pos_tag == "CC":
-                continue
+            self.mip_phrases.append(tuple(items))
+            mip_clause_pattern = "-".join(str(len(item)) for item in items)
+            # Get the index of the last token in the MIP
+            last_index = items[-1][-1]
+            # Get the last stem of the last item.
+            head_stem = tokenized_sentence[last_index].features.stem
+            # Get the first stem of the first item.
+            first_stem = tokenized_sentence[start_index].features.stem
 
-            self.mip_phrases.append((indices, label))
-            # Determine features for tokens in this multi-ingredient phrase.
-            clauses, clause_boundaries = self._get_mip_clauses(indices, label)
-
-            mip_clause_pattern = "-".join(str(len(c)) for c in clauses)
-
-            # Get the last stem of the last clause.
-            head_stem = tokenized_sentence[indices[-1]].features.stem
-            # Get the first stem of the first clause.
-            first_stem = tokenized_sentence[indices[0]].features.stem
-
-            clause = 0
-            for i, index in reversed(list(enumerate(indices))):
+            for index in range(start_index, last_index + 1):
+                # Set features that apply to all tokens in MIP.
                 mip_features[index]["mip_clause_pattern"] = mip_clause_pattern
                 mip_features[index]["shared_head_stem"] = head_stem
                 mip_features[index]["shared_first_stem"] = first_stem
                 mip_features[index]["within_mip"] = True
-                if i == 0:
-                    mip_features[index]["mip_start"] = True
-                elif i == len(indices) - 1:
-                    mip_features[index]["mip_end"] = True
 
-                if index in clause_boundaries:
-                    # Decrement clause number
-                    clause -= 1
-                    # Don't set the within_mip_clause_ feature for clause boundary
-                    # tokens.
-                    continue
+            for item_count, item in reversed(list(enumerate(items))):
+                clause_first_pos = tokenized_sentence[item[0]].pos_tag
 
-                mip_features[index]["mip_clause"] = str(clause)
+                for index_count, index in enumerate(item):
+                    if item_count == 0 and index_count == 0:
+                        # First element of the first item.
+                        mip_features[index]["mip_start"] = True
+                    elif item_count == len(items) - 1 and index_count == len(item) - 1:
+                        # Last element of the last item
+                        mip_features[index]["mip_end"] = True
 
-                clause_start_index = clauses[clause][0]
-                clause_first_pos = tokenized_sentence[clause_start_index].pos_tag
-                mip_features[index]["clause_first_pos"] = clause_first_pos
+                    mip_features[index]["mip_clause"] = str(item_count - len(items) + 1)
+                    mip_features[index]["clause_first_pos"] = clause_first_pos
 
         return mip_features
-
-    def _get_mip_clauses(
-        self, phrase_indices: list[int], type_: str
-    ) -> tuple[list[list[int]], list[int]]:
-        """Get the indices of the clause boundaries in multi-ingredient phrases.
-
-        If type_ is MIP, the boundary is at the first conjunction.
-        If type_ is EMIP, the first boundary is at the first comma, the second boundary
-        is at the first conjunction.
-
-        Parameters
-        ----------
-        phrase_indices : list[int]
-            Indices of multi-ingredient phrase.
-        type_ : str
-            Type of phrase i.e. MIP, EMIP.
-
-        Returns
-        -------
-        tuple[list[list[int]], list[int]]
-            List of clauses, each defined as a list of indices.
-            List of indices of clause boundaries.
-        """
-        boundary_indices = []
-
-        tags = [self.tokenized_sentence[i].pos_tag for i in phrase_indices]
-        if type_ == "MIP":
-            try:
-                index = tags.index("CC")
-                boundary_indices.append(phrase_indices[index])
-            except ValueError:
-                logger.debug(
-                    "Did not find MIP clause boundary in phrase at indices: %s",
-                    phrase_indices,
-                )
-
-        elif type_ == "EMIP":
-            # First boundary at first comma.
-            # Second boundary at first conjunction.
-            try:
-                index = tags.index(",")
-                boundary_indices.append(phrase_indices[index])
-            except ValueError:
-                logger.debug(
-                    "Did not find 1st EMIP clause boundary in phrase at indices: %s",
-                    phrase_indices,
-                )
-
-            try:
-                index = tags.index("CC")
-                boundary_indices.append(phrase_indices[index])
-            except ValueError:
-                logger.debug(
-                    "Did not find 2nd EMIP clause boundary in phrase at indices: %s",
-                    phrase_indices,
-                )
-
-        # Group phrase indices into clauses, ignoring the boundary tokens.
-        clauses = [
-            list(clause)
-            for is_boundary, clause in groupby(
-                phrase_indices, key=lambda i: i in boundary_indices
-            )
-            if not is_boundary
-        ]
-
-        return clauses, boundary_indices
 
     def determine_sentence_split_features(
         self, tokenized_sentence: list[Token]

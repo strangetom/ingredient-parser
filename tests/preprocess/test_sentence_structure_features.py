@@ -7,28 +7,28 @@ class Test_multi_ingredient_phrase_features:
         Test that multi ingredient phrase is correctly identified.
         """
         p = PreProcessor("2 tbsp chicken or beef stock", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_multi_ingredient_phrase_detection_with_name_mod(self):
         """
         Test that multi ingredient phrase with name modifier is correctly identified.
         """
         p = PreProcessor("2 tbsp hot chicken or beef stock", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2, 3], [5, 6])]
 
     def test_multi_ingredient_phrase_detection_with_leading_size(self):
         """
         Test that multi ingredient phrase with leading size is correctly identified.
         """
         p = PreProcessor("2 small red or green chilli peppers", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5, 6])]
 
     def test_extended_multi_ingredient_phrase_detection(self):
         """
         Test that extended multi ingredient phrase is correctly identified.
         """
         p = PreProcessor("2 tbsp olive, vegetable or sunflower oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6, 7])]
 
     def test_extended_multi_ingredient_phrase_detection_comma(self):
         """
@@ -36,22 +36,32 @@ class Test_multi_ingredient_phrase_features:
         identified.
         """
         p = PreProcessor("2 tbsp olive, vegetable, or sunflower oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7, 8], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [7, 8])]
+
+    def test_longer_multi_ingredient_phrase_detection_comma(self):
+        """
+        Test that extended multi ingredient phrase containing two commas is correctly
+        identified.
+        """
+        p = PreProcessor(
+            "2 tbsp safflower, olive, vegetable, or sunflower oil", custom_units={}
+        )
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6], [9, 10])]
 
     def test_multi_ingredient_phrase_detection_determinant(self):
         """
         Test that multi ingredient phrase containing a determinant is correctly
         identified.
         """
-        p = PreProcessor("½ c grapeseed oil or any mild-flavored oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "MIP")]
+        p = PreProcessor("½ c grapeseed or any mild-flavored oil", custom_units={})
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5, 6])]
 
     def test_multi_ingredient_phrase_detection_and_or(self):
         """
         Test that multi ingredient phrase  using "and/or" is correctly identified.
         """
         p = PreProcessor("2 tbsp red and/or white wine", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_multi_ingredient_phrase_detection_custom_units(self):
         """
@@ -61,7 +71,7 @@ class Test_multi_ingredient_phrase_features:
         p = PreProcessor(
             "2 barrels red or white wine", custom_units={"barrels": "barrel"}
         )
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_extended_multi_ingredient_phrase_detection_custom_units(self):
         """
@@ -71,7 +81,7 @@ class Test_multi_ingredient_phrase_features:
         p = PreProcessor(
             "2 barrels red, white or rose wine", custom_units={"barrels": "barrel"}
         )
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6, 7])]
 
     def test_mip_start_feature_unit(self):
         """
