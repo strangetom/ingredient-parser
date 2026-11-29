@@ -11,7 +11,7 @@ def p():
     return PreProcessor(".", custom_units={})
 
 
-class TestPreProcessor_convert_proper_nouns:
+class TestPreProcessor_convert_unit_phrases:
     def test_can_sizes(self, p: PreProcessor):
 
         # number 1
