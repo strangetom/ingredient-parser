@@ -58,10 +58,10 @@ The model has the following accuracy on a test data set of 20% of the total data
 ╒══════════════════════════╤══════════════════════════╕
 │ Sentence-level results   │ Word-level results       │
 ╞══════════════════════════╪══════════════════════════╡
-│ Accuracy: 95.15%         │ Accuracy: 98.08%         │
-│                          │ Precision (micro) 98.08% │
-│                          │ Recall (micro) 98.08%    │
-│                          │ F1 score (micro) 98.08%  │
+│ Accuracy: 95.20%         │ Accuracy: 98.15%         │
+│                          │ Precision (micro) 98.15% │
+│                          │ Recall (micro) 98.15%    │
+│                          │ F1 score (micro) 98.15%  │
 ╘══════════════════════════╧══════════════════════════╛
 ```
 
