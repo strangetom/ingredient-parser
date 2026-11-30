@@ -75,15 +75,13 @@ CONTEXT_FEATURES = frozenset(
         "is_punc",
         "is_size",
         "is_unit",
+        "mip_clause",
         "mip_end",
         "mip_start",
         "number_type",
         "pos",
         "stem",
         "within_mip",
-        "within_mip_clause_-1",
-        "within_mip_clause_-2",
-        "within_mip_clause_0",
         "word_shape",
     ]
 )
