@@ -61,10 +61,12 @@ class SentenceStructureFeatures:
     # RegexpParser to detect multi-ingredient phrases.
     # Each phrase is made of "items", separated by a conjunction or
     # punctuation and ending with a final item.
+    # The final item may be preceded by a determinant, and must end with a noun.
     mip_parser = nltk.RegexpParser(
         r"""
-        ITEM: {<DT>?<NN.*|JJ.*|VB.*>+}
-        MIP: {(<ITEM><,>)*<ITEM><,>?<CC><ITEM>}
+        NITEM: {<DT>?<NN.*|JJ.*|VB.*>*<NN.*>}  # Noun-ending item.
+        ITEM: {<NN.*|JJ.*|VB.*>+}  # Item.
+        MIP: {(<ITEM|NITEM><,>)*<ITEM|NITEM><,>?<CC><NITEM>}  # Multi-ingredient phrase.
         """
     )
 
@@ -308,13 +310,11 @@ class SentenceStructureFeatures:
             if self._cc_is_not_or(mip.leaves()):
                 continue
 
-            items = [item for item, _ in self._get_subtree_indices(mip, ["ITEM"])]
+            items = [
+                item for item, _ in self._get_subtree_indices(mip, ["ITEM", "NITEM"])
+            ]
             # Add start_index offset to all indices in items.
             items = [[index + start_index for index in item] for item in items]
-
-            # If the last token of the last element is not a noun, skip.
-            if not tokenized_sentence[items[-1][-1]].pos_tag.startswith("N"):
-                continue
 
             # Remove first unit or size from the beginning of the phrase
             first_token = tokenized_sentence[items[0][0]].text.lower()
