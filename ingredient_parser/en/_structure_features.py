@@ -272,6 +272,28 @@ class SentenceStructureFeatures:
         Since all MIP phrases require a token with the CC pos tag, we first check for
         that and return early if not present.
 
+        The MIP features are as follows:
+        * mip_start: True if token is at the start of a MIP. Applies to all tokens.
+        * mip_end: True if token is at the end of a MIP. Applies to all tokens.
+        * within_mip: True if token is within MIP. Applies to all tokens.
+        * mip_clause_pattern: string indicating MIP clause pattern by length of clauses
+          e.g. 1-2, 1-1-2. Same for all tokens within a MIP.
+        * shared_head_stem: stem of the token at the end of a MIP. Same for all tokens
+          within a MIP.
+        * shared_first_stem: stem of the token at the start of the a MIP. Same for all
+          tokens within a MIP.
+        * mip_clause_position: string indicating position of clause in a MIP. One of
+          FIRST, MID, LAST. Applies to all tokens within that clause.
+        * mip_clause_token_position: string indicating position of token within clause.
+          One of ONLY, FIRST, MID, LAST.
+        * mip_clause: integer counting position of clause. The last clause has value of
+          0, with preceding clauses having negative values. Applies to all tokens within
+          that clause.
+        * clause_first_pos: Part of speech tag of first token in clause. Applies to all
+          tokens within that clause.
+        * clause_last_pos: Part of speech tag of last token in clause. Applies to all
+          tokens within that clause.
+
         Parameters
         ----------
         tokenized_sentence : list[Token]
@@ -336,26 +358,44 @@ class SentenceStructureFeatures:
             # Get the first stem of the first item.
             first_stem = tokenized_sentence[start_index].features.stem
 
+            # Set features that apply to all tokens in MIP.
             for index in range(start_index, last_index + 1):
-                # Set features that apply to all tokens in MIP.
                 mip_features[index]["mip_clause_pattern"] = mip_clause_pattern
                 mip_features[index]["shared_head_stem"] = head_stem
                 mip_features[index]["shared_first_stem"] = first_stem
                 mip_features[index]["within_mip"] = True
 
+            # Set features that apply to specific tokens or groups of tokens in MIP.
             for item_count, item in reversed(list(enumerate(items))):
                 clause_first_pos = tokenized_sentence[item[0]].pos_tag
+                clause_last_pos = tokenized_sentence[item[-1]].pos_tag
 
                 for index_count, index in enumerate(item):
-                    if item_count == 0 and index_count == 0:
-                        # First element of the first item.
-                        mip_features[index]["mip_start"] = True
-                    elif item_count == len(items) - 1 and index_count == len(item) - 1:
-                        # Last element of the last item
-                        mip_features[index]["mip_end"] = True
+                    if item_count == 0:
+                        mip_features[index]["mip_clause_position"] = "FIRST"
+                        if index_count == 0:
+                            # First element of the first item.
+                            mip_features[index]["mip_start"] = True
+                    elif item_count == len(items) - 1:
+                        mip_features[index]["mip_clause_position"] = "LAST"
+                        if index_count == len(item) - 1:
+                            # Last element of the last item
+                            mip_features[index]["mip_end"] = True
+                    else:
+                        mip_features[index]["mip_clause_position"] = "MID"
+
+                    if len(item) == 1:
+                        mip_features[index]["mip_clause_token_position"] = "ONLY"
+                    elif index_count == 0:
+                        mip_features[index]["mip_clause_token_position"] = "FIRST"
+                    elif index_count == len(item) - 1:
+                        mip_features[index]["mip_clause_token_position"] = "LAST"
+                    else:
+                        mip_features[index]["mip_clause_token_position"] = "MID"
 
                     mip_features[index]["mip_clause"] = str(item_count - len(items) + 1)
                     mip_features[index]["clause_first_pos"] = clause_first_pos
+                    mip_features[index]["clause_last_pos"] = clause_last_pos
 
         return mip_features
 

@@ -155,7 +155,7 @@ class Test_multi_ingredient_phrase_features:
     def test_within_mip_clause_feature_emip(self):
         """
         Test that the all tokens within the two clauses have the appropriate
-        with_mip_clause_* feature.
+        mip_clause and mip_clause_position features.
         """
         p = PreProcessor("2 tbsp olive, vegetable or sunflower oil", custom_units={})
 
@@ -163,12 +163,69 @@ class Test_multi_ingredient_phrase_features:
         for i, token_features in enumerate(p.sentence_features()):
             if i == 2:
                 assert token_features.get("mip_clause") == "-2"
+                assert token_features.get("mip_clause_position") == "FIRST"
             elif i == 4:
                 assert token_features.get("mip_clause") == "-1"
+                assert token_features.get("mip_clause_position") == "MID"
             elif i in [6, 7]:
                 assert token_features.get("mip_clause") == "0"
+                assert token_features.get("mip_clause_position") == "LAST"
             else:
                 assert token_features.get("mip_clause") is None
+                assert token_features.get("mip_clause_position") is None
+
+    def test_within_mip_clause_feature_eemip(self):
+        """
+        Test that the all tokens within the 4 clauses have the appropriate
+        mip_clause and mip_clause_position features.
+        """
+        p = PreProcessor(
+            "2 tbsp canola, olive, vegetable or sunflower oil", custom_units={}
+        )
+
+        # Assert that all tokens after the first two have the within_mip_clause feature.
+        for i, token_features in enumerate(p.sentence_features()):
+            if i == 2:
+                assert token_features.get("mip_clause") == "-3"
+                assert token_features.get("mip_clause_position") == "FIRST"
+            elif i == 4:
+                assert token_features.get("mip_clause") == "-2"
+                assert token_features.get("mip_clause_position") == "MID"
+            elif i == 6:
+                assert token_features.get("mip_clause") == "-1"
+                assert token_features.get("mip_clause_position") == "MID"
+            elif i in [8, 9]:
+                assert token_features.get("mip_clause") == "0"
+                assert token_features.get("mip_clause_position") == "LAST"
+            else:
+                assert token_features.get("mip_clause") is None
+                assert token_features.get("mip_clause_position") is None
+
+    def test_mip_clause_token_position(self):
+        """
+        Test that the mip_clause_token_position feature is set for tokens in MIP
+        clauses.
+        """
+        p = PreProcessor("5 large Gala, Granny Smith, Winesap, or other tart apples")
+        expected = [
+            None,
+            None,
+            "ONLY",
+            None,
+            "FIRST",
+            "LAST",
+            None,
+            "ONLY",
+            None,
+            None,
+            "FIRST",
+            "MID",
+            "LAST",
+        ]
+
+        assert [
+            f.get("mip_clause_token_position") for f in p.sentence_features()
+        ] == expected
 
 
 class Test_compound_sentence_features:
