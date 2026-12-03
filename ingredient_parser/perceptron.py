@@ -23,14 +23,11 @@ logger = logging.getLogger(__name__)
 class NumpyAveragedPerceptron:
     """Averaged Perceptron for part of speech tagging implemented using NumPy.
 
-    This is designed to be used with NLTK's part of speech tagger weights, but this
-    implementation is tailored to the needs of this library. Specifically:
-    * NumPy is used for the mathematics, to improve execution performance.
-    * Only inference is implemented, no training related code.
-    * Tag confidence scores are not calculated.
-    * Feature specific weights are always assumed to be 1 and therefore not implemented.
+    This class only implements the minimum necessary functions for inference with the
+    part of speech tagger weights. This makes inference as efficient as possible.
 
-
+    See NumpyAveragedPerceptronTrainer, an equivalent class design for training an
+    Averaged Perceptron model for part of speech tagging.
     """
 
     def __init__(
@@ -91,10 +88,23 @@ class NumpyAveragedPerceptron:
         return self.tags[scores.argmax()]
 
 
-class NumpyAveragedPerceptronTrainer:
+class NumpyAveragedPerceptronTrainer:  # pragma: no cover
     """Averaged Perceptron for training part of speech tagging implemented using NumPy.
 
-    ...
+    This class provides the additional functions to update and track weight updates
+    during training.
+    The only function common with NumpyAveragedPerceptron is predict, which is
+    implemented with modification here to exclude features that have not been
+    encountered enough times; and to add new features to the feature_vocab when they are
+    first encountered.
+
+    The rest of the functionality relates to operations performed on the weights to
+    updates their values during training, average their values at the end of training,
+    quantize and simplify the weights after training.
+
+    Additional attributes are also required on this class that are only necessary during
+    training, for example the _totals and _timestamps arrays that track the cumulative
+    weight and last time a weight was updated.
     """
 
     def __init__(self, tags: list[str]):
@@ -731,7 +741,7 @@ class PerceptronTagger:
         self.model = NumpyAveragedPerceptron(tags, weights_matrix, feature_vocab)
         logger.debug("Part of speech tagger model loaded.")
 
-    def train(
+    def train(  # pragma: no cover
         self,
         tokenised_sentences: list[list[str]],
         truth: list[list[str]],
@@ -837,7 +847,7 @@ class PerceptronTagger:
         feature_vocab = self.model.feature_vocab
         self.model = NumpyAveragedPerceptron(tags, weights, feature_vocab)
 
-    def _make_tagdict(
+    def _make_tagdict(  # pragma: no cover
         self,
         tokenised_sentences: list[list[str]],
         truth: list[list[str]],
@@ -883,7 +893,7 @@ class PerceptronTagger:
             if n >= frequency_threshold and (float(mode) / n) >= ambiguity_threshold:
                 self.tagdict[token] = tag
 
-    def save(self, path: Path):
+    def save(self, path: Path):  # pragma: no cover
         """Save model to given path.
 
         Model is saved as a gzipped JSON file containing the following:
@@ -945,7 +955,7 @@ class PerceptronTagger:
             with io.TextIOWrapper(gz, encoding="utf-8") as f:
                 json.dump(model, f)
 
-    def write_model_config(
+    def write_model_config(  # pragma: no cover
         self, model_path: Path, hyperparameters: dict[str, bool | int | float]
     ) -> Path:
         """Write configuration JSON file detail model parameters.
