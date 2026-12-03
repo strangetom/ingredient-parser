@@ -28,6 +28,7 @@ from ._constants import (
     APPROXIMATE_PREFIXES,
     APPROXIMATE_SUFFIXES,
     INDEFINITE_QUANTIFIERS,
+    MIXTURE_PHRASES,
     PREPARED_INGREDIENT_TOKENS,
     SINGULAR_TOKENS,
     STOP_WORDS,
@@ -590,13 +591,6 @@ class PostProcessor:
         bool
             True if phrase is mixture phrase, else False.
         """
-        MIXTURE_PHRASES = [
-            ("a", "mixture"),
-            ("a", "mix"),
-            ("a", "combination"),
-            ("any", "combination"),
-        ]
-
         phrase = tuple(self.tokens[name_idx[i]].text for i in phrase_indices[:2])
         if phrase in MIXTURE_PHRASES:
             return True

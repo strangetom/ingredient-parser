@@ -43,6 +43,22 @@ NO_EMBEDDING_TOKENS = [
     ("1 cup x", None),  # no valid ingredient name tokens
 ]
 
+MIXTURE_EXAMPLES = [
+    (
+        "3/4 pound ground turkey, chicken, beef, pork or veal or a mixture",
+        (2706133, 2706091, 2705854, 2705863, 2705910),
+    ),
+    ("6 cups cooked pinto or kidney beans, or a mixture", (2707371, 2707379)),
+    (
+        "1/2 cup chopped fresh mint, parsley, or dill, or a mix",
+        (
+            173475,
+            170416,
+            172233,
+        ),
+    ),
+]
+
 
 class TestPostProcessor_match_foundation_foods:
     @pytest.mark.model_dependent
@@ -119,3 +135,15 @@ class TestPostProcessor_match_foundation_foods:
             assert p.foundation_foods[0].fdc_id == fdc_id
         else:
             assert p.foundation_foods == []
+
+    @pytest.mark.model_dependent
+    @pytest.mark.parametrize(("sentence", "fdc_ids"), MIXTURE_EXAMPLES)
+    def test_match_foundation_foods_mixture_phrases(self, sentence, fdc_ids):
+        """
+        Test that mixture phrases are excluded from entries in the foundation_foods list
+        i.e. the number of names is 1 more than the number foundation_foods.
+        """
+        p = parse_ingredient(sentence, foundation_foods=True)
+        assert len(p.name) == len(p.foundation_foods) + 1
+        for ff in p.foundation_foods:
+            assert ff.fdc_id in fdc_ids

@@ -531,3 +531,13 @@ OPEN_BRACKET = frozenset({"(", "["})
 CLOSE_BRACKET = frozenset({")", "]"})
 BREAKS = frozenset({",", ";"})
 OR_TOKENS = frozenset({"or", "and/or"})
+
+# Define phrases indicating a mixture or combination.
+MIXTURE_PHRASES = frozenset(
+    [
+        ("a", "mixture"),
+        ("a", "mix"),
+        ("a", "combination"),
+        ("any", "combination"),
+    ]
+)
