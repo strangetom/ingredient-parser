@@ -14,14 +14,14 @@ def p():
 class TestPreProcessor_identify_fractions:
     def test_less_than_one(self, p):
         """
-        The fake fraction 1/2 is replaced with 0.5.
+        The fake fraction 1/2 is replaced with #1$2.
         """
         input_sentence = "1/2 cup sugar"
         assert p._identify_fractions(input_sentence) == "#1$2 cup sugar"
 
     def test_greater_than_one(self, p):
         """
-        The fake fraction 3 1/3 is replaced with 3.333.
+        The fake fraction 3 1/3 is replaced with 3#1$3.
         """
         input_sentence = "1 pound melted butter, about 3 1/3 cups"
         assert (
@@ -38,7 +38,7 @@ class TestPreProcessor_identify_fractions:
 
     def test_leading_space(self, p):
         """
-        The fake fraction 1/2 is replaced with 0.5.
+        The fake fraction 1/2 is replaced with #1$2.
         The input sentence starts with a space.
         """
         input_sentence = " 1/2 cup sugar"

@@ -5,9 +5,23 @@ import re
 from ._constants import FLATTENED_UNITS_LIST, LENGTH_UNITS, STRING_NUMBERS
 
 # Regex pattern for fraction parts.
+#
 # Matches 0+ numbers followed by 0+ white space characters followed by a number then
 # a forward slash then another number.
-FRACTION_PARTS_PATTERN = re.compile(r"(\d*\s*\d/\d+)")
+# Trailing words are also captured to help discriminate in cases where the integer
+# should not be joined to the fraction.
+FRACTION_PARTS_PATTERN = re.compile(
+    r"""
+    (?P<integer>\d+\s+)?         # Integer capture group (optional)
+    (?P<fraction>\d+/\d+)        # Fraction capture group (mandatory)
+    (?P<trailing>                # Optional trailing parts
+        (?P<hyph_next>\-[\w\-]+) # Hyphen followed by word characters (inc. hyphens)
+        \s*                      # Zero or more spaces
+        (?P<next_word>\b\w+\b)   # 1 or more word characters
+    )?
+    """,
+    re.VERBOSE,
+)
 
 # Regex pattern for finding quantity and units without space between them.
 # Add additional strings to units set that aren't necessarily units, but we want to

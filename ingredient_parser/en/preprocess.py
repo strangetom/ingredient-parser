@@ -420,46 +420,65 @@ class PreProcessor:
         # Replace unicode FRACTION SLASH (U+2044) with forward slash
         sentence = sentence.replace("\u2044", "/")
 
-        matches = FRACTION_PARTS_PATTERN.findall(sentence)
+        def substitute_fraction(match: re.Match) -> str:
+            """Substitute fraction identified by FRACTION_PARTS_PATTERN regex.
 
-        if not matches:
-            return sentence
+            The fraction is converted to the 'intermediate' form e.g. #1$2 so that it
+            can recovered during post-processing.
 
-        # This is a bit of a hack.
-        # If a fraction appears multiple times but in different forms e.g. 1/2 and
-        # 1 1/2, then
-        # we need to replace the longest one first, otherwise both instance of 1/2
-        # would be replaced at the same time which would mean that the instance of
-        # 1 1/2 would end up as 1 0.5 instead of 1.5
-        # Before we sort, we need to strip any space from the start and end.
-        matches = [match.strip() for match in matches]
-        matches.sort(key=len, reverse=True)
+            If the sum of the numerator and denominator of the fraction is 100, no
+            substitution is made because it assumes this represents a lean-to-fat ratio
+            for ground meat.
 
-        for match in matches:
-            # Skip percentage-breakdown ratios like 80/20 (lean-to-fat grades on
-            # ground meat). These look like fractions to the regex but aren't:
-            # treating them as such collapses the ratio into a single token where
-            # it semantically belongs as part of the ingredient name. The
-            # discriminator only fires on bare X/Y where X+Y==100; compound forms
-            # like "3 1/2" are always kept as fractions.
-            if " " not in match:
+            The re.Match object contains the following named groups:
+            * integer - comprising any integer leading a fraction plus the white space
+                        between the integer and fraction.
+            * fraction - comprising the numerator and denominator separated by "/".
+            * trailing - comprising any following token joined by hyphen to the fraction
+                         plus the following word after that.
+            * hyph_next - comprising the hyphen joined token to the fraction.
+            * next_word - comprising the next word following hyph-next.
+
+            Parameters
+            ----------
+            match : re.Match
+                Match objection containing the parts of the match.
+
+            Returns
+            -------
+            str
+                Replacement string.
+            """
+            # Replace '/' with '$' in fraction.
+            frac = match.group("fraction").replace("/", "$")
+
+            if not match.group("integer"):
+                # If there's no integer part, check if the fraction part is a
+                # percentage ratio like 80/20 (lean-to-fat grades on ground meat).
+                # These look like fractions to the regex but aren't, and treating them
+                # as if they are fraction will collapse them into a single numeric
+                # token when if should really belong in the names.
+                # The discriminator fires on X/Y fraction where X+Y=100.
                 try:
-                    n_str, d_str = match.split("/")
+                    n_str, d_str = match.group("fraction").split("/")
                     if int(n_str) + int(d_str) == 100:
-                        continue
+                        # Return unchanged
+                        return match.group()
                 except (ValueError, IndexError):
                     pass
 
-            # Replace / with $
-            replacement = match.replace("/", "$")
-            # If there's a space in the match, replace with #, otherwise prepend #
-            if " " in replacement:
-                replacement = CONSECUTIVE_SPACES.sub("#", replacement)
+                replacement = "#" + frac
             else:
-                replacement = "#" + replacement
-            sentence = sentence.replace(match, replacement)
+                # Strip white space from the end of the integer capture group.
+                replacement = match.group("integer").rstrip() + "#" + frac
 
-        return sentence
+            # If there is something in the trailing capture group, append it.
+            if match.group("trailing"):
+                replacement += match.group("trailing")
+
+            return replacement
+
+        return FRACTION_PARTS_PATTERN.sub(substitute_fraction, sentence)
 
     def _convert_unit_phrases(self, sentence: str) -> str:
         """Identify units that are more than one word and
