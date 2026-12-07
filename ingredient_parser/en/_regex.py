@@ -15,9 +15,10 @@ FRACTION_PARTS_PATTERN = re.compile(
     (?P<integer>\d+\s+)?         # Integer capture group (optional)
     (?P<fraction>\d+/\d+)        # Fraction capture group (mandatory)
     (?P<trailing>                # Optional trailing parts
-        (?P<hyph_next>\-[\w\-]+) # Hyphen followed by word characters (inc. hyphens)
-        \s*                      # Zero or more spaces
-        (?P<next_word>\b\w+\b)   # 1 or more word characters
+        \-?                      # Optional hypen
+        (?P<joined_word>[a-zA-Z\-\"]+) # word (exc. numbers, inc. " -)
+        \s+                      # One or more spaces
+        (?P<next_word>\b\w+\b)   # One or more word characters
     )?
     """,
     re.VERBOSE,

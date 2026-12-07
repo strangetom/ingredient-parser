@@ -434,10 +434,9 @@ class PreProcessor:
             * integer - comprising any integer leading a fraction plus the white space
                         between the integer and fraction.
             * fraction - comprising the numerator and denominator separated by "/".
-            * trailing - comprising any following token joined by hyphen to the fraction
-                         plus the following word after that.
-            * hyph_next - comprising the hyphen joined token to the fraction.
-            * next_word - comprising the next word following hyph-next.
+            * joined_word - comprising word joined to the fraction (e.g. by a hyphen)
+            * next_word - comprising the next word following joined_word.
+            * trailing - comprising the full capture group of joined_word and next_word.
 
             Parameters
             ----------
@@ -449,6 +448,9 @@ class PreProcessor:
             str
                 Replacement string.
             """
+            # Create tuple of LENGTH_UNITS and "
+            _length_units = tuple(['"', *LENGTH_UNITS])
+
             # Replace '/' with '$' in fraction.
             frac = match.group("fraction").replace("/", "$")
 
@@ -467,14 +469,45 @@ class PreProcessor:
                 except (ValueError, IndexError):
                     pass
 
+                # Prepend the fraction with "#" and append the trailing group (if
+                # present).
                 replacement = "#" + frac
+                if trailing := match.group("trailing"):
+                    replacement += trailing
             else:
-                # Strip white space from the end of the integer capture group.
-                replacement = match.group("integer").rstrip() + "#" + frac
+                # There is an integer part, so we need to decide if we're going to join
+                # it with the fraction.
+                # The decision is based off the consistency between the integer and
+                # the plurality of the next_word capture group.
+                # Condition 1:
+                #     The integer > 1 and next_word is a plural unit -> do not join.
+                # Condition 2:
+                #     The integer == 1, next_word is a singular unit, and joined_word
+                #     is a starts with a length -> do not join
+                # If neither of those conditions are satisfied, join the integer to the
+                # fraction.
+                integer = int(match.group("integer"))
+                joined_word = match.group("joined_word")
+                next_word = match.group("next_word")
 
-            # If there is something in the trailing capture group, append it.
-            if match.group("trailing"):
-                replacement += match.group("trailing")
+                if integer > 1 and next_word in UNITS.keys():
+                    # Do not join integer and fraction.
+                    replacement = match.group("integer").rstrip() + " #" + frac
+                elif (
+                    integer == 1
+                    and next_word in UNITS.values()
+                    and joined_word.startswith(_length_units)
+                ):
+                    # Do we actually need to include the LENGTH check?
+                    # Do not join integer and fraction.
+                    replacement = match.group("integer").rstrip() + " #" + frac
+                else:
+                    # Join integer and fraction.
+                    replacement = match.group("integer").rstrip() + "#" + frac
+
+                # Append trailing group (if present).
+                if trailing := match.group("trailing"):
+                    replacement += trailing
 
             return replacement
 
