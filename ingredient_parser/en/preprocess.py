@@ -477,11 +477,21 @@ class PreProcessor:
             else:
                 # There is an integer part, so we need to decide if we're going to join
                 # it with the fraction.
-                integer = int(match.group("integer"))
+                if match.group("integer").endswith("\u001f"):
+                    # If the integer group ends with \u001f (ascii unit separator), then
+                    # the fraction was originally a unicode fraction joined to the
+                    # preceding integer e.g. 1½.
+                    # In these cases, we want to join the integer and fraction together.
+                    joined_unicode_fraction = True
+                    integer = int(match.group("integer").removesuffix("\u001f"))
+                else:
+                    joined_unicode_fraction = False
+                    integer = int(match.group("integer"))
+
                 joined_word = match.group("joined_word")
                 next_word = match.group("next_word")
 
-                if match.group("leading_number"):
+                if match.group("leading_number") or joined_unicode_fraction:
                     # If there are multiple adjacent integers (i.e. leading_number is
                     # not None), then always join the integer group and fraction.
                     # For example "2 13 3/4-ounce cans ..."
@@ -524,7 +534,14 @@ class PreProcessor:
 
             return replacement
 
-        return FRACTION_PARTS_PATTERN.sub(substitute_fraction, sentence)
+        # We need to remove any remaining \u001f characters before returning.
+        # These are left over from the conversion of Unicode fractions to string
+        # fractions, specifically in the case where the fraction was not preceded by an
+        # integer. In this case, the regex match does not include this character so it
+        # will remain in the sentence unless removed explicitly.
+        return FRACTION_PARTS_PATTERN.sub(substitute_fraction, sentence).replace(
+            "\u001f", ""
+        )
 
     def _convert_unit_phrases(self, sentence: str) -> str:
         """Identify units that are more than one word and

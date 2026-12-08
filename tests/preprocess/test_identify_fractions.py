@@ -239,3 +239,28 @@ class TestPreProcessor_identify_fractions:
             p._identify_fractions(input_sentence)
             == "2 13#3$4-ounce cans artichoke hearts"
         )
+
+    def test_fluid_ounce(self, p):
+        """
+        Test that the integer (3) and fraction (1/2) are joined together.
+        This is because the joined word (fl) and next word (oz) together make "fl oz".
+        """
+        input_sentence = "3 1/2fl oz champagne"
+        assert p._identify_fractions(input_sentence) == "3#1$2fl oz champagne"
+
+    def test_replaced_unicode_fraction_without_integer(self, p):
+        """
+        Test that the ASCII unit separator (\u001f) is not present in the output.
+        """
+        input_sentence = "\u001f1/2 cup water"
+        assert p._identify_fractions(input_sentence) == "#1$2 cup water"
+
+    def test_replaced_unicode_fraction_with_integer(self, p):
+        """
+        Test that the ASCII unit separator (\u001f) is not present in the output and
+        the integer (5) and fraction (1/2) are joined.
+        This is because the presence of the unit separator indicates that the fraction
+        was originally a Unicode fraction joined to the integer.
+        """
+        input_sentence = "5\u001f1/2 cup water"
+        assert p._identify_fractions(input_sentence) == "5#1$2 cup water"
