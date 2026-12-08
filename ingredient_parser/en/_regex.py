@@ -12,13 +12,13 @@ from ._constants import FLATTENED_UNITS_LIST, LENGTH_UNITS, STRING_NUMBERS
 # should not be joined to the fraction.
 FRACTION_PARTS_PATTERN = re.compile(
     r"""
-    (?P<integer>\d+\s+)?         # Integer capture group (optional)
-    (?P<fraction>\d+/\d+)        # Fraction capture group (mandatory)
-    (?P<trailing>                # Optional trailing parts
-        \-?                      # Optional hypen
-        (?P<joined_word>[a-zA-Z\-\"]+) # word (exc. numbers, inc. " -)
-        \s+                      # One or more spaces
-        (?P<next_word>\b\w+\b)   # One or more word characters
+    (?P<integer>\d+\s+)?               # Integer capture group (optional)
+    (?P<fraction>\d+/\d+)              # Fraction capture group (mandatory)
+    (?P<trailing>                      # Optional trailing parts
+        \-?                            # Optional hyphen
+        (?P<joined_word>[a-zA-Z\-\"]+) # Word (exc. numbers, inc. " -)
+        \s+                            # One or more spaces
+        (?P<next_word>\b\w+\b)         # One or more word characters
     )?
     """,
     re.VERBOSE,
