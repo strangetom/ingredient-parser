@@ -289,7 +289,7 @@ class PreProcessor:
     def _remove_price_annotations(self, sentence: str) -> str:
         """Remove price annotations like ($0.20), (£1.50), etc. from the sentence.
 
-        Allows whitespace to occur after openining parenthesis, after currency symbol
+        Allows white space to occur after opening parenthesis, after currency symbol
         and before closing parenthesis.
 
         Parameters

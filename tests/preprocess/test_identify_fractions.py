@@ -264,3 +264,14 @@ class TestPreProcessor_identify_fractions:
         """
         input_sentence = "5\u001f1/2 cup water"
         assert p._identify_fractions(input_sentence) == "5#1$2 cup water"
+
+    def test_fraction_range(self, p):
+        """
+        Test that the two fractions (1/4, 1/2) are converted to #1$4 and #1$2
+        respectively.
+        """
+        input_sentence = "5 stalks of celery, cut into 1⁄4-to 1⁄2-inch- thick slices"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "5 stalks of celery, cut into #1$4-to #1$2-inch- thick slices"
+        )

@@ -27,7 +27,7 @@ FRACTION_PARTS_PATTERN = re.compile(
         \-?                            # Optional hyphen
         (?P<joined_word>[a-zA-Z\-\"]+) # Word (exc. numbers, inc. " -)
         \s+                            # One or more spaces
-        (?P<next_word>\b\w+\b)         # One or more word characters
+        (?P<next_word>\b[a-zA-Z]+\b)   # One or more word characters
     )?
     """,
     re.I | re.VERBOSE,
