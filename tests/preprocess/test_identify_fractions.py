@@ -252,8 +252,9 @@ class TestPreProcessor_identify_fractions:
         """
         Test that the ASCII unit separator (\u001f) is not present in the output.
         """
+        # Original sentence would have been "½ cup water"
         input_sentence = "\u001f1/2 cup water"
-        assert p._identify_fractions(input_sentence) == "#1$2 cup water"
+        assert p._identify_fractions(input_sentence) == " #1$2 cup water"
 
     def test_replaced_unicode_fraction_with_integer(self, p):
         """
@@ -262,8 +263,9 @@ class TestPreProcessor_identify_fractions:
         This is because the presence of the unit separator indicates that the fraction
         was originally a Unicode fraction joined to the integer.
         """
-        input_sentence = "5\u001f1/2 cup water"
-        assert p._identify_fractions(input_sentence) == "5#1$2 cup water"
+        # Original sentence would have been "5½ cups water"
+        input_sentence = "5\u001f1/2 cups water"
+        assert p._identify_fractions(input_sentence) == "5#1$2 cups water"
 
     def test_fraction_range(self, p):
         """
@@ -275,3 +277,22 @@ class TestPreProcessor_identify_fractions:
             p._identify_fractions(input_sentence)
             == "5 stalks of celery, cut into #1$4-to #1$2-inch- thick slices"
         )
+
+    def test_alternate_quantities_without_separation(self, p):
+        """
+        Test that the fraction (1/4) is converted to the intermediate form and a space
+        is inserted before it.
+        """
+        # Original sentence would have been "15g¼oz flour"
+        input_sentence = "15g\u001f1/4oz flour"
+        assert p._identify_fractions(input_sentence) == "15g #1$4oz flour"
+
+    def test_alternate_quantities_without_separation_with_integer(self, p):
+        """
+        Test that the integer (1) and fraction (1/4) are joined together.
+        This is because the presence of the unit separator indicates that the fraction
+        was originally a Unicode fraction joined to the integer.
+        """
+        # Original sentence would have been "75g1¼oz flour"
+        input_sentence = "75g1\u001f1/4oz flour"
+        assert p._identify_fractions(input_sentence) == "75g1#1$4oz flour"

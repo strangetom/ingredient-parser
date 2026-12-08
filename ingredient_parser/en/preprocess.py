@@ -539,8 +539,10 @@ class PreProcessor:
         # fractions, specifically in the case where the fraction was not preceded by an
         # integer. In this case, the regex match does not include this character so it
         # will remain in the sentence unless removed explicitly.
+        # We replace with a space to ensure we haven't accidentally merged the fraction
+        # into the previous token.
         return FRACTION_PARTS_PATTERN.sub(substitute_fraction, sentence).replace(
-            "\u001f", ""
+            "\u001f", " "
         )
 
     def _convert_unit_phrases(self, sentence: str) -> str:
