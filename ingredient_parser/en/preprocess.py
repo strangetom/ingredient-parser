@@ -483,7 +483,7 @@ class PreProcessor:
                 #     The integer > 1 and next_word is a plural unit -> do not join.
                 # Condition 2:
                 #     The integer == 1, next_word is a singular unit, and joined_word
-                #     is a starts with a length -> do not join
+                #     is a starts with a length or is a singular unit -> do not join
                 # If neither of those conditions are satisfied, join the integer to the
                 # fraction.
                 integer = int(match.group("integer"))
@@ -496,9 +496,15 @@ class PreProcessor:
                 elif (
                     integer == 1
                     and next_word in UNITS.values()
-                    and joined_word.startswith(_length_units)
+                    and (
+                        joined_word.startswith(_length_units)
+                        or joined_word in UNITS.values()
+                    )
                 ):
-                    # Do we actually need to include the LENGTH check?
+                    # We check that joined_word starts with a unit to handle sentences
+                    # such as: "1 1/4-inch slice ..." or "1 1/2" piece ...".
+                    # We check that joined word is a singular unit to handle sentences
+                    # such as: "1 1/4-ounce envelop .." or "1 1/2-ounce package ..."
                     # Do not join integer and fraction.
                     replacement = match.group("integer").rstrip() + " #" + frac
                 else:
