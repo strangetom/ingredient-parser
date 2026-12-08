@@ -477,16 +477,18 @@ class PreProcessor:
             else:
                 # There is an integer part, so we need to decide if we're going to join
                 # it with the fraction.
-                if match.group("integer").endswith("\u001f"):
-                    # If the integer group ends with \u001f (ascii unit separator), then
-                    # the fraction was originally a unicode fraction joined to the
-                    # preceding integer e.g. 1½.
+                if match.group("integer").endswith("\u001f") and not match.group(
+                    "integer"
+                ).endswith(" \u001f"):
+                    # If the integer group ends with \u001f (ASCII unit separator) after
+                    # the integer, then the fraction was originally a unicode fraction
+                    # joined to the preceding integer e.g. 1½.
                     # In these cases, we want to join the integer and fraction together.
                     joined_unicode_fraction = True
                     integer = int(match.group("integer").removesuffix("\u001f"))
                 else:
                     joined_unicode_fraction = False
-                    integer = int(match.group("integer"))
+                    integer = int(match.group("integer").removesuffix("\u001f"))
 
                 joined_word = match.group("joined_word")
                 next_word = match.group("next_word")

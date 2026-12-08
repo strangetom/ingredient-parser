@@ -296,3 +296,15 @@ class TestPreProcessor_identify_fractions:
         # Original sentence would have been "75g1¼oz flour"
         input_sentence = "75g1\u001f1/4oz flour"
         assert p._identify_fractions(input_sentence) == "75g1#1$4oz flour"
+
+    def test(self, p):
+        """
+        Test that the integer (4) and fraction (1/2) are not joined together.
+        This is because the integer > 1 and next word (slices) is a plural unit.
+        """
+        # Original sentence would have been '4 ½"-thick slices country-style bread'
+        input_sentence = '4 \u001f1/2"-thick slices country-style bread'
+        assert (
+            p._identify_fractions(input_sentence)
+            == '4 #1$2"-thick slices country-style bread'
+        )
