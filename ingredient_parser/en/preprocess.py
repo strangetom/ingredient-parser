@@ -477,29 +477,23 @@ class PreProcessor:
             else:
                 # There is an integer part, so we need to decide if we're going to join
                 # it with the fraction.
-                # The decision is based off the consistency between the integer and
-                # the plurality of the next_word capture group.
-                # Condition 1:
-                #     The integer > 1 and next_word is a plural unit -> do not join.
-                # Condition 2:
-                #     The integer == 1, next_word is a singular unit, and joined_word
-                #     is a starts with a length or is a singular unit -> do not join
-                # If neither of those conditions are satisfied, join the integer to the
-                # fraction.
-                # However, if there are multiple leading integers, then we always join
-                # the integer and fraction parts, regardless of the other conditions.
                 integer = int(match.group("integer"))
                 joined_word = match.group("joined_word")
                 next_word = match.group("next_word")
 
-                if match.group("leading_integer"):
-                    # If there are multiple adjacent integers (i.e. leading_integer is
+                if match.group("leading_number"):
+                    # If there are multiple adjacent integers (i.e. leading_number is
                     # not None), then always join the integer group and fraction.
                     # For example "2 13 3/4-ounce cans ..."
                     # Join integer and fraction.
                     replacement = match.group("integer").rstrip() + "#" + frac
+                elif joined_word == "fl" and next_word == "oz":
+                    # If joined_word and next_word make "fl oz" then join because
+                    # they act as a single unit.
+                    replacement = match.group("integer").rstrip() + "#" + frac
                 elif integer > 1 and next_word in UNITS.keys():
-                    # Do not join integer and fraction.
+                    # The integer > 1 and next_word is a plural unit, so do *not* join
+                    # integer and fraction.
                     replacement = match.group("integer").rstrip() + " #" + frac
                 elif (
                     integer == 1
@@ -509,18 +503,19 @@ class PreProcessor:
                         or joined_word in UNITS.values()
                     )
                 ):
+                    # The integer == 1 and next_word is a singular unit, so do *not*
+                    # join integer and fraction.
                     # We check that joined_word starts with a unit to handle sentences
                     # such as: "1 1/4-inch slice ..." or "1 1/2" piece ...".
                     # We check that joined word is a singular unit to handle sentences
                     # such as: "1 1/4-ounce envelop .." or "1 1/2-ounce package ..."
-                    # Do not join integer and fraction.
                     replacement = match.group("integer").rstrip() + " #" + frac
                 else:
                     # Join integer and fraction.
                     replacement = match.group("integer").rstrip() + "#" + frac
 
                 # Prepend leading integer group (if present)
-                if leading := match.group("leading_integer"):
+                if leading := match.group("leading_number"):
                     replacement = leading + replacement
 
                 # Append trailing group (if present).

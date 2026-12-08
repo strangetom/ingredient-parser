@@ -10,11 +10,16 @@ from ._constants import FLATTENED_UNITS_LIST, LENGTH_UNITS, STRING_NUMBERS
 # a forward slash then another number.
 # Trailing words are also captured to help discriminate in cases where the integer
 # should not be joined to the fraction.
+# Similarly, leading number (as a integer or written text) is also captured (if present)
+# to help decide whether to join the integer to the fraction.
 FRACTION_PARTS_PATTERN = re.compile(
-    r"""
-    (?:                                # Optional group for additional leading integer.
-        (?P<leading_integer>\d+\s+)    # Additional leading integer capture group.
-        (?=\d+\s+)                     # Positive lookahead for a following integer.
+    rf"""
+    # Optional group for additional leading integer or number written as text.
+    (?:
+        (?P<leading_number>(\d+|\b{"|".join(sorted(STRING_NUMBERS.keys()))}\b)\s+)    
+        # Positive lookahead for a following integer, so we only capture a leading
+        # number if it is followed by another integer.
+        (?=\d+\s+)
     )?
     (?P<integer>\d+\s+)?               # Integer capture group (optional)
     (?P<fraction>\d+/\d+)              # Fraction capture group (mandatory)
@@ -25,7 +30,7 @@ FRACTION_PARTS_PATTERN = re.compile(
         (?P<next_word>\b\w+\b)         # One or more word characters
     )?
     """,
-    re.VERBOSE,
+    re.I | re.VERBOSE,
 )
 
 # Regex pattern for finding quantity and units without space between them.
