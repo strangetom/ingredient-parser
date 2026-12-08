@@ -228,3 +228,14 @@ class TestPreProcessor_identify_fractions:
             p._identify_fractions(input_sentence)
             == "2 #1$3-ounce packages active dry yeast"
         )
+
+    def test_multiple_leading_integers(self, p):
+        """
+        Test that the integer (13) and fraction (3/4) are joined together.
+        This is because there is an additional leading integer (2) in front of 13.
+        """
+        input_sentence = "2 13 3/4-ounce cans artichoke hearts"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "2 13#3$4-ounce cans artichoke hearts"
+        )

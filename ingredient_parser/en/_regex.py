@@ -12,6 +12,10 @@ from ._constants import FLATTENED_UNITS_LIST, LENGTH_UNITS, STRING_NUMBERS
 # should not be joined to the fraction.
 FRACTION_PARTS_PATTERN = re.compile(
     r"""
+    (?:                                # Optional group for additional leading integer.
+        (?P<leading_integer>\d+\s+)    # Additional leading integer capture group.
+        (?=\d+\s+)                     # Positive lookahead for a following integer.
+    )?
     (?P<integer>\d+\s+)?               # Integer capture group (optional)
     (?P<fraction>\d+/\d+)              # Fraction capture group (mandatory)
     (?P<trailing>                      # Optional trailing parts

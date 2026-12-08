@@ -486,11 +486,19 @@ class PreProcessor:
                 #     is a starts with a length or is a singular unit -> do not join
                 # If neither of those conditions are satisfied, join the integer to the
                 # fraction.
+                # However, if there are multiple leading integers, then we always join
+                # the integer and fraction parts, regardless of the other conditions.
                 integer = int(match.group("integer"))
                 joined_word = match.group("joined_word")
                 next_word = match.group("next_word")
 
-                if integer > 1 and next_word in UNITS.keys():
+                if match.group("leading_integer"):
+                    # If there are multiple adjacent integers (i.e. leading_integer is
+                    # not None), then always join the integer group and fraction.
+                    # For example "2 13 3/4-ounce cans ..."
+                    # Join integer and fraction.
+                    replacement = match.group("integer").rstrip() + "#" + frac
+                elif integer > 1 and next_word in UNITS.keys():
                     # Do not join integer and fraction.
                     replacement = match.group("integer").rstrip() + " #" + frac
                 elif (
@@ -510,6 +518,10 @@ class PreProcessor:
                 else:
                     # Join integer and fraction.
                     replacement = match.group("integer").rstrip() + "#" + frac
+
+                # Prepend leading integer group (if present)
+                if leading := match.group("leading_integer"):
+                    replacement = leading + replacement
 
                 # Append trailing group (if present).
                 if trailing := match.group("trailing"):
