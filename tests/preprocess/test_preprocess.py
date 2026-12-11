@@ -65,6 +65,22 @@ def normalise_test_cases() -> list[tuple[str, ...]]:
             "½ - ¾ cup heavy cream, plus extra for brushing the tops of the scones",
             "#1$2-#3$4 cup heavy cream, plus extra for brushing the tops of the scones",
         ),
+        (
+            "2 1/4-ounce packages unflavored gelatin",
+            "2 #1$4 ounce packages unflavored gelatin",
+        ),
+        (
+            '1 ½" piece peeled ginger, thinly sliced',
+            '1 #1$2" piece peeled ginger, thinly sliced',
+        ),
+        (
+            "1½–1¾ lb. skinless, boneless chicken pieces",
+            "1#1$2-1#3$4 lb skinless, boneless chicken pieces",
+        ),
+        (
+            "8 2/3-inch slices stale coarse country-style bread, crust removed",
+            "8 #2$3 inch slices stale coarse country-style bread, crust removed",
+        ),
     ]
 
 

@@ -477,6 +477,19 @@ class PreProcessor:
             else:
                 # There is an integer part, so we need to decide if we're going to join
                 # it with the fraction.
+                #
+                # The decision is based on the following cases.
+                # * If there are multiple integers before the fraction, then the integer
+                #   directly before the fraction should be joined to the fraction.
+                # * If the fraction was a unicode fraction joined to an integer, then
+                #   the integer should be joined to the fraction.
+                # * If the integer > 1 and the word after the fraction is a plural unit
+                #   then the integer should *not* be joined to the fraction.
+                # * If the integer == 1 and the word after the fraction is a singular
+                #   unit and the word joined to the fraction is a length or singular
+                #   unit, then the integer should *not* be joined to the fraction.
+                # Otherwise, the integer should be joined to the fraction.
+
                 if match.group("integer").endswith("\u001f") and not match.group(
                     "integer"
                 ).endswith(" \u001f"):
