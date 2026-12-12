@@ -78,6 +78,7 @@ class ValidationResults:
     token_count: list[CalculatedTokenError]
     duplicate_sentence: list[DuplicateSentenceError]
     labels: list[LabelError]
+    label_count: list[LabelError]
     prohibited_transition: list[LabelError]
     b_name_tok: list[LabelError]
     i_name_tok: list[LabelError]
@@ -101,6 +102,7 @@ class TrainingDataValidator:
             token_count=[],
             duplicate_sentence=[],
             labels=[],
+            label_count=[],
             prohibited_transition=[],
             b_name_tok=[],
             i_name_tok=[],
@@ -193,6 +195,13 @@ class TrainingDataValidator:
                     "Invalid labels",
                     len(self.validation_results.labels),
                     ",".join(str(error.id) for error in self.validation_results.labels),
+                ],
+                [
+                    "Invalid label count",
+                    len(self.validation_results.label_count),
+                    ",".join(
+                        str(error.id) for error in self.validation_results.label_count
+                    ),
                 ],
                 [
                     "Prohibited transitions",
@@ -306,7 +315,8 @@ class TrainingDataValidator:
 
         Check for the following:
         * All labels are in allowed label set.
-        * There is at least one B_NAME_TOK label
+        * There number of tokens and labels are equal.
+        * There is at least one B_NAME_TOK label.
         * No prohibited transitions are present.
         * No instances of I_NAME_TOK occurring before B_NAME_TOK since start of sequence
           of last NAME_SEP.
@@ -321,6 +331,13 @@ class TrainingDataValidator:
         if not self._validate_labels(row):
             self.validation_results.labels.append(
                 LabelError(id=row.id, error="Sentence contains invalid label.")
+            )
+
+        if len(row.tokens) != len(row.labels):
+            self.validation_results.label_count.append(
+                LabelError(
+                    id=row.id, error="Number of tokens and labels are different."
+                )
             )
 
         if not self._validate_B_NAME_TOK(row):
