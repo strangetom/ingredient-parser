@@ -1314,6 +1314,7 @@ class PreProcessor:
 
         features |= self._ngram_features(token.feat_text)
         features |= self.sentence_structure.token_features(token.index)
+        features |= self._skip_features(token)
 
         return features
 
@@ -1347,6 +1348,69 @@ class PreProcessor:
             ngram_features["suffix_3"] = token[-3:].lower()
 
         return ngram_features
+
+    def _is_skip_token(self, token: Token) -> bool:
+        """Return True if token should be skipped over for the purposes of generating
+        skip features.
+
+        A token should be skipped if any of the following conditions are True:
+        * is numeric
+        * is unit
+        * is size
+        * is dimension
+        * is punctuation
+        * is in parentheses
+
+        Parameters
+        ----------
+        token : Token
+            Token to check.
+
+        Returns
+        -------
+        bool
+            True if token should be skipped, else False.
+        """
+        return (
+            token.feat_text == "!num"
+            or self.token_is_unit[token.index]
+            or self._is_size(token.index)
+            or token.features.is_dimension
+            or token.features.is_punc
+            or self._is_inside_parentheses(token.index)
+        )
+
+    def _skip_features(self, token: Token) -> FeatureDict:
+        """Generate skip features for token.
+
+        Skip features are features based on the previous "contentful" token to the
+        given token. The previous "contentful" token is defined as one that isn't a
+        number, unit, size etc. (See _is_skip_token for full list).
+
+        Parameters
+        ----------
+        token : Token
+            Token to generate skip features for.
+
+        Returns
+        -------
+        FeatureDict
+            Skip features.
+        """
+        skip_features: FeatureDict = {}
+        # Find the previous token
+        prev_idx = token.index - 1
+        while prev_idx >= 0 and self._is_skip_token(self.tokenized_sentence[prev_idx]):
+            prev_idx -= 1
+
+        if prev_idx >= 0:
+            prev_token = self.tokenized_sentence[prev_idx]
+            skip_features["prev_content_stem"] = prev_token.features.stem
+            skip_features["prev_content_stem+stem"] = (
+                prev_token.features.stem + "+" + token.features.stem
+            )
+
+        return skip_features
 
     def _pos_ngram(
         self, sentence_tags: list[str], index: int, offset: int
