@@ -11,9 +11,9 @@
     "delta": 5e-05,
     "linesearch": "MoreThuente",
     "max_linesearch": 5,
-    "datetime": "2026-11-29T09:00:12.355050",
+    "datetime": "2026-12-15T16:19:38.253891",
     "stopping_reason": "L-BFGS terminated with the stopping criteria",
     "quantize_bits": 10,
     "min_abs_weight": null,
-    "sha256": "231761fcd2bac3dd219c2595a91a607f1c988204fe94e907e23296ecbce7d603"
+    "sha256": "90da3fc73936336d57d1a51b92069480ed99a13dc32f4e41824da2bcb41a6be2"
 }

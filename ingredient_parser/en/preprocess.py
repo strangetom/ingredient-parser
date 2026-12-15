@@ -1383,8 +1383,8 @@ class PreProcessor:
     def _skip_features(self, token: Token) -> FeatureDict:
         """Generate skip features for token.
 
-        Skip features are features based on the previous "contentful" token to the
-        given token. The previous "contentful" token is defined as one that isn't a
+        Skip features are features based on the previous "contentful" token to
+        the given token. A "contentful" token is defined as one that isn't a
         number, unit, size etc. (See _is_skip_token for full list).
 
         Parameters
