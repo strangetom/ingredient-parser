@@ -303,9 +303,9 @@ def fix_past_participial_adjectives(
     Parameters
     ----------
     tokens : list[str]
-        Ingredient sentence token.
+        Ingredient sentence tokens.
     tags : list[str]
-        Ingredient sentence tags
+        Ingredient sentence tags.
     lexicon : set[str]
         Set of known part participial verbs that should be retagged as JJ.
     original_sentence : str
@@ -355,6 +355,34 @@ def load_verb_lexicon(base_path: Path) -> set[str]:
     """
     with open(base_path / "past_participial_verb_lexicon.txt") as f:
         return set(f.read().splitlines())
+
+
+def fix_hyphen_style_tags(tokens: list[str], tags: list[str]) -> list[str]:
+    """Force tag for hyphenated words ending in "-style" to JJ.
+
+    Examples: Thai-style, home-style, Italian-style, Dijon-style, country-style.
+    The spaCy tagger sometimes tags these as NN or NNP.
+
+    Parameters
+    ----------
+    tokens : list[str]
+        Ingredient sentence tokens.
+    tags : list[str]
+        Ingredient sentence tags
+
+    Returns
+    -------
+    list[str]
+        Corrected tags for sentence.
+    """
+    corrected_tags = []
+    for token, tag in zip(tokens, tags):
+        if token.lower().endswith("-style"):
+            corrected_tags.append("JJ")
+        else:
+            corrected_tags.append(tag)
+
+    return corrected_tags
 
 
 if __name__ == "__main__":
@@ -431,6 +459,7 @@ if __name__ == "__main__":
             tags = fix_past_participial_adjectives(
                 tokens, tags, pp_verb_lexicon, original_sentence, unknown_pp_verb_log
             )
+        tags = fix_hyphen_style_tags(tokens, tags)
 
         training_data.append((original_sentence, tokens, tags, deps))
 

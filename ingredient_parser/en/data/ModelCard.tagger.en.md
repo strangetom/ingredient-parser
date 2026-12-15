@@ -87,11 +87,11 @@ The model has the following performance metrics:
 
 | Word level accuracy | Sentence level accuracy |
 | ------------------- | ----------------------- |
-| 98.56% ± 0.05%      | 90.56% ± 0.31%          |
+| 98.53% ± 0.04%      | 90.44% ± 0.27%          |
 
 These metrics were determined by executing 25 training/evaluation cycles and calculating the mean and standard deviation for the two metrics across all cycles. The uncertainty values provided represent the 99.7% confidence bounds (i.e. 3x standard deviation). The uncertainty is due to the randomisation of the selection of training and evaluation data whenever the model is trained.
 
-The random seed used for the train/test split for this model was 91271438.
+The random seed used for the train/test split for this model was 347895298.
 
 ## Ethical Considerations
 
