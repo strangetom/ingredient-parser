@@ -151,6 +151,11 @@ class PostProcessor:
         Sets the units system for volumetric measurements, like "cup" or "tablespoon".
         Available options are "us_customary" (default), "imperial", "metric",
         "australian", "japanese".
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
     foundation_foods : bool, optional
         If True, populate the foundation_foods field of ParsedIngredient.
         Default is False, in which case the foundation_foods field is an empty list.
@@ -170,6 +175,7 @@ class PostProcessor:
         volumetric_units_system: Literal[
             "us_customary", "imperial", "metric", "australian", "japanese"
         ] = "us_customary",
+        standard_cans: bool = True,
         foundation_foods: bool = False,
     ):
         self.sentence = sentence
@@ -183,6 +189,7 @@ class PostProcessor:
         self.volumetric_units_system: Literal[
             "us_customary", "imperial", "metric", "australian", "japanese"
         ] = volumetric_units_system
+        self.standard_cans = standard_cans
         self.foundation_foods = foundation_foods
         self.consumed = []
 
@@ -1286,6 +1293,7 @@ class PostProcessor:
                             string_units=self.string_units,
                             volumetric_units_system=self.volumetric_units_system,
                             custom_units=self.custom_units,
+                            standard_cans=self.standard_cans,
                         )
                         amounts.append(first)
                         _ = match.pop(-1)
@@ -1312,6 +1320,7 @@ class PostProcessor:
                             string_units=self.string_units,
                             volumetric_units_system=self.volumetric_units_system,
                             custom_units=self.custom_units,
+                            standard_cans=self.standard_cans,
                         )
                         amounts.append(first)
                         # Pop the first and last items from the list of matching
@@ -1340,6 +1349,7 @@ class PostProcessor:
                             string_units=self.string_units,
                             volumetric_units_system=self.volumetric_units_system,
                             custom_units=self.custom_units,
+                            standard_cans=self.standard_cans,
                         )
                         amounts.append(amount)
 
@@ -1562,6 +1572,7 @@ class PostProcessor:
                     string_units=self.string_units,
                     volumetric_units_system=self.volumetric_units_system,
                     custom_units=self.custom_units,
+                    standard_cans=self.standard_cans,
                 )
 
                 # Second amount
@@ -1580,6 +1591,7 @@ class PostProcessor:
                     string_units=self.string_units,
                     volumetric_units_system=self.volumetric_units_system,
                     custom_units=self.custom_units,
+                    standard_cans=self.standard_cans,
                 )
 
                 # Check if flags should be set and make sure both IngredientAmounts get
@@ -1858,6 +1870,7 @@ class PostProcessor:
                     string_units=self.string_units,
                     volumetric_units_system=self.volumetric_units_system,
                     custom_units=self.custom_units,
+                    standard_cans=self.standard_cans,
                 )
             )
 

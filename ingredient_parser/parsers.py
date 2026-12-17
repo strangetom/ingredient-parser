@@ -32,6 +32,7 @@ def parse_ingredient(
     volumetric_units_system: Literal[
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
+    standard_cans: bool = True,
     foundation_foods: bool = False,
     custom_units: dict[str, str] | None = None,
 ) -> ParsedIngredient:
@@ -82,6 +83,14 @@ def parse_ingredient(
         This has no effect if string_units=True.
 
         .. versionadded:: v2.5.0
+
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
+
+        .. versionadded:: v2.11.0
 
     foundation_foods : bool, optional
         If True, extract foundation foods from ingredient name. Foundation foods are
@@ -140,6 +149,7 @@ def parse_ingredient(
                 string_units=string_units,
                 volumetric_units_system=volumetric_units_system,
                 foundation_foods=foundation_foods,
+                standard_cans=standard_cans,
                 custom_units=custom_units,
             )
         case _:
@@ -157,6 +167,7 @@ def parse_multiple_ingredients(
     volumetric_units_system: Literal[
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
+    standard_cans: bool = True,
     foundation_foods: bool = False,
     custom_units: dict[str, str] | None = None,
 ) -> list[ParsedIngredient]:
@@ -211,6 +222,14 @@ def parse_multiple_ingredients(
 
         .. versionadded:: v2.5.0
 
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
+
+        .. versionadded:: v2.11.0
+
     foundation_foods : bool, optional
         If True, extract foundation foods from ingredient name. Foundation foods are
         the fundamental foods without any descriptive terms, e.g. 'cucumber' instead
@@ -241,6 +260,7 @@ def parse_multiple_ingredients(
             string_units=string_units,
             imperial_units=imperial_units,
             volumetric_units_system=volumetric_units_system,
+            standard_cans=standard_cans,
             foundation_foods=foundation_foods,
             custom_units=custom_units,
         )
@@ -259,6 +279,7 @@ def inspect_parser(
     volumetric_units_system: Literal[
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
+    standard_cans: bool = True,
     foundation_foods: bool = False,
     custom_units: dict[str, str] | None = None,
 ) -> ParserDebugInfo:
@@ -309,6 +330,14 @@ def inspect_parser(
         This has no effect if string_units=True.
 
         .. versionadded:: v2.5.0
+
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
+
+        .. versionadded:: v2.11.0
 
     foundation_foods : bool, optional
         If True, extract foundation foods from ingredient name. Foundation foods are
@@ -368,6 +397,7 @@ def inspect_parser(
                 string_units=string_units,
                 volumetric_units_system=volumetric_units_system,
                 foundation_foods=foundation_foods,
+                standard_cans=standard_cans,
                 custom_units=custom_units,
             )
         case _:

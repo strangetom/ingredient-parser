@@ -21,6 +21,7 @@ def parse_ingredient_en(
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
     foundation_foods: bool = False,
+    standard_cans: bool = True,
     custom_units: dict[str, str] | None = None,
 ) -> ParsedIngredient:
     """Parse an English language ingredient sentence to return structured data.
@@ -55,6 +56,11 @@ def parse_ingredient_en(
         Available options are "us_customary" (default), "imperial", "metric",
         "australian", "japanese".
         This has no effect if string_units=True.
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
     foundation_foods : bool, optional
         If True, extract foundation foods from ingredient name. Foundation foods are
         the fundamental foods without any descriptive terms, e.g. 'cucumber' instead
@@ -107,6 +113,7 @@ def parse_ingredient_en(
         discard_isolated_stop_words=discard_isolated_stop_words,
         string_units=string_units,
         volumetric_units_system=volumetric_units_system,
+        standard_cans=standard_cans,
         foundation_foods=foundation_foods,
     )
     parsed = postprocessed_sentence.parsed
@@ -123,6 +130,7 @@ def inspect_parser_en(
     volumetric_units_system: Literal[
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
+    standard_cans: bool = True,
     foundation_foods: bool = False,
     custom_units: dict[str, str] | None = None,
 ) -> ParserDebugInfo:
@@ -158,6 +166,11 @@ def inspect_parser_en(
         Available options are "us_customary" (default), "imperial", "metric",
         "australian", "japanese".
         This has no effect if string_units=True.
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
     foundation_foods : bool, optional
         If True, extract foundation foods from ingredient name. Foundation foods are
         the fundamental foods without any descriptive terms, e.g. 'cucumber' instead
@@ -218,6 +231,7 @@ def inspect_parser_en(
         discard_isolated_stop_words=discard_isolated_stop_words,
         string_units=string_units,
         volumetric_units_system=volumetric_units_system,
+        standard_cans=standard_cans,
         foundation_foods=foundation_foods,
     )
 
