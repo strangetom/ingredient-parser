@@ -35,6 +35,7 @@ from ._regex import (
     QUANTITY_UNITS_PATTERN,
     QUANTITY_X_PATTERN,
     STRING_QUANTITY_HYPHEN_PATTERN,
+    UNICODE_FRACTION_PATTERN,
     UNITS_HYPHEN_QUANTITY_PATTERN,
     UNITS_QUANTITY_PATTERN,
     UNITS_WITH_TRAILING_PERIOD,
@@ -629,9 +630,9 @@ class PreProcessor:
         return CAN_NUMBER_PATTERN.sub(can_number_replacer, subbed)
 
     def _replace_unicode_fractions(self, sentence: str) -> str:
-        """Replace unicode fractions with a 'fake' ascii equivalent.
+        """Replace unicode fractions with a 'fake' ASCII equivalent.
 
-        The ascii equivalent is used because the replace_fake_fractions function can
+        The ASCII equivalent is used because the replace_fake_fractions function can
         deal with spaces between an integer and the fraction.
 
         Parameters
@@ -648,20 +649,41 @@ class PreProcessor:
         --------
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("½ cup icing sugar")
-        " 1/2 cup icing sugar"
+        "\x1f1/2 cup icing sugar"
 
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("3⅓ cups warm water")
-        "3 1/3 cups warm water"
+        "3\x1f1/3 cups warm water"
 
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("¼-½ teaspoon")
-        " 1/4-1/2 teaspoon"
+        "\x1f1/4-1/2 teaspoon"
         """
-        for f_unicode, f_ascii in UNICODE_FRACTIONS_TO_TEXT.items():
-            sentence = sentence.replace(f_unicode, f_ascii)
+        if sentence.isascii():
+            # If the sentence is all ASCII then it can't contain any Unicode fractions
+            # so skip checking.
+            return sentence
 
-        return sentence
+        def substitute(match: re.Match) -> str:
+            """Return ASCII equivalent of matching Unicode fraction.
+
+            For example:
+                -\u215b -> -1/8
+                \xbd -> 1/2
+
+            Parameters
+            ----------
+            match : re.Match
+                Regular expression match capturing Unicode fraction.
+
+            Returns
+            -------
+            str
+                ASCII equivalent of Unicode fraction
+            """
+            return UNICODE_FRACTIONS_TO_TEXT[match.group()]
+
+        return UNICODE_FRACTION_PATTERN.sub(substitute, sentence)
 
     def _split_quantity_and_units(self, sentence: str) -> str:
         """Insert space between quantity and unit.
