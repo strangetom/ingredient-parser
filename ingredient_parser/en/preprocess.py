@@ -589,6 +589,10 @@ class PreProcessor:
         >>> p._identify_fractions("1 number 300 can of chickpeas")
         "1 number_three_hundred_can of chickpeas"
         """
+        # All regex patterns require the word "can" in the sentence, so if not present,
+        # we can skip this.
+        if "can" not in sentence:
+            return sentence
 
         # This will handle a lot of the most common cases that anyone would be likely to
         # run into, but is not 100% comprehensive.
