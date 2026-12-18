@@ -5,6 +5,7 @@ import concurrent.futures as cf
 import json
 import logging
 import os
+import random
 import time
 from datetime import timedelta
 from itertools import product
@@ -175,6 +176,7 @@ def train_model_grid_search(
         Statistics from evaluating the model
     """
     start_time = time.monotonic()
+    random.seed(seed)
 
     # Split data into train and test sets
     # The stratify argument means that each dataset is represented proportionally
