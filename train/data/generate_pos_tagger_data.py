@@ -270,8 +270,8 @@ class CustomTokenizer:
         return Doc(self.vocab, words=list(tokens), spaces=list(spaces))
 
 
-NOUN_TAGS = frozenset({"NN", "NNS", "NNP", "NNPS"})
-SKIP_TAGS = frozenset({"JJ", "JJR", "JJS", "VBN", "RB", "CC", "HYPH", "CD"})
+NOUN_TAGS = frozenset({"NN", "NNS", "NNP", "NNPS", "FW"})
+SKIP_TAGS = frozenset({"JJ", "JJR", "JJS", "VBN", "RB", "CC", "HYPH", "CD", ","})
 FIXABLE = frozenset({"VBN", "VBD"})
 AUX = frozenset(
     {"be", "is", "are", "was", "were", "been", "being", "has", "have", "had"}
@@ -293,12 +293,10 @@ def fix_past_participial_adjectives(
     * 2 cooked red peppers -> "cooked" is an adjective
     * 1 bag frozen peas -> "frozen" is an adjective
 
-    This function changes the tag of a token from VBN or VBD to JJ is
+    This function changes the tag of a token from VBN or VBD to JJ if
     1. The token is in the provided lexicon.
     2. There is a noun to the right of it in the sentence (skipping tags in SKIP_TAGS).
     3. The token is not immediately preceded by a form of "to have" or "to be".
-
-    A
 
     Parameters
     ----------
