@@ -392,6 +392,43 @@ def fix_hyphen_style_tags(tokens: list[str], tags: list[str]) -> list[str]:
     return corrected_tags
 
 
+def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
+    """Fix tags for incorrectly tagged token pairs.
+
+    Parameters
+    ----------
+    tokens : list[str]
+        Ingredient sentence tokens.
+    tags : list[str]
+        Ingredient sentence tags
+
+    Returns
+    -------
+    list[str]
+        Corrected tags for sentence.
+    """
+    fixable = {
+        # e.g. "1 (24 fluid ounce) can evaporated milk", "fluid" is tagged as JJ not NN.
+        ("fluid", "ounce"): ["NN", "NN"],
+        ("fl", "oz"): ["NN", "NN"],
+        # e.g. "1 (24 fluid ounce) can evaporated milk", "can" is tagged as MD not NN.
+        (")", "can"): ["-RBR-", "NN"],
+    }
+
+    corrected_tags = []
+    idx = 0
+    while idx < len(tokens):
+        pair = (tokens[idx], tokens[idx + 1])
+        if pair in fixable:
+            corrected_tags.extend(fixable[pair])
+            idx += 2
+        else:
+            corrected_tags.append(tags[idx])
+            idx += 1
+
+    return corrected_tags
+
+
 if __name__ == "__main__":
     base_path = Path("train/data")
     # Load recipe ingredient sentences from CSV files and normalise them.
@@ -467,6 +504,7 @@ if __name__ == "__main__":
                 tokens, tags, pp_verb_lexicon, original_sentence, unknown_pp_verb_log
             )
         tags = fix_hyphen_style_tags(tokens, tags)
+        tags = fix_token_pair_tags(tokens, tags)
 
         training_data.append((original_sentence, tokens, tags, deps))
 
