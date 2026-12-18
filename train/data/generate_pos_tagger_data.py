@@ -336,7 +336,7 @@ def fix_past_participial_adjectives(
             continue
 
         tok_after_hyphen = None
-        if "-" in token:
+        if "-" in tok:
             # To avoid having the specify all the possible instances of hyphenated verbs
             # that need fixing, the lexicon only includes the part after the hyphen e.g.
             # "-cured", "-flavoured".
@@ -418,6 +418,11 @@ def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
     corrected_tags = []
     idx = 0
     while idx < len(tokens):
+        if idx == len(tokens) - 1:
+            # Can't have a pair because this is the last token.
+            corrected_tags.append(tags[idx])
+            break
+
         pair = (tokens[idx], tokens[idx + 1])
         if pair in fixable:
             corrected_tags.extend(fixable[pair])
