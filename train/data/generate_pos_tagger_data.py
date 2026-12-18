@@ -413,6 +413,9 @@ def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
         ("fl", "oz"): ["NN", "NN"],
         # e.g. "1 (24 fluid ounce) can evaporated milk", "can" is tagged as MD not NN.
         (")", "can"): ["-RBR-", "NN"],
+        # e.g. 2 (15 ounce) cans cut yams, drained (reserve liquid),
+        # "reserve" is tagged as NN instead of VB.
+        ("reserve", "liquid"): ["VB", "NN"],
     }
 
     corrected_tags = []
