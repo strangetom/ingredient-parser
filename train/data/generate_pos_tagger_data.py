@@ -335,7 +335,16 @@ def fix_past_participial_adjectives(
             # (after skipping tags in SKIP_TAGS), the skip this too.
             continue
 
-        if tok.lower() in lexicon:
+        tok_after_hyphen = None
+        if "-" in token:
+            # To avoid having the specify all the possible instances of hyphenated verbs
+            # that need fixing, the lexicon only includes the part after the hyphen e.g.
+            # "-cured", "-flavoured".
+            # If a token is hyphenated, we need to extract the sub-token after the
+            # hyphen to check for membership in the lexicon.
+            tok_after_hyphen = "-" + tok.lower().split("-")[-1]
+
+        if tok.lower() in lexicon or tok_after_hyphen in lexicon:
             tags[i] = "JJ"
         elif log_unknown is not None:
             log_unknown[tok.lower()].append(original_sentence)
