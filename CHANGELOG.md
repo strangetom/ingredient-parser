@@ -11,6 +11,7 @@
 * Define custom units for specific can sizes (e.g. No. 1, No. 2 etc) and generic cans (with metric (400 g) and US customary (14.6 fl oz) versions) (@[yashBhosale](https://github.com/yashBhosale))
 * Replace NLTK's part of speech tagger with a custom tagger trained specifically on recipe ingredient sentences. This tagger is smaller in size and more accurate. See the docs [here](https://ingredient-parser.readthedocs.io/en/latest/explanation/appendix/pos-tags.html) for more details.
 * Optimise parser model size on disk by removing redundant information and improving data structure.
+* Raise `ValueError` instead of `IndexError` when parsing a sentence that contains only whitespace, consistent with parsing an empty string.
 
 ### 2.10.0
 

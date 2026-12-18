@@ -112,7 +112,7 @@ def parse_ingredient(
     ParsedIngredient
         ParsedIngredient object of structured data parsed from input string.
     """
-    if not sentence:
+    if not sentence or not sentence.strip():
         raise ValueError("Cannot parse an empty string.")
 
     if lang not in SUPPORTED_LANGUAGES:
@@ -360,7 +360,7 @@ def inspect_parser(
         ParserDebugInfo object containing the PreProcessor object, PostProcessor
         object and Tagger.
     """
-    if not sentence:
+    if not sentence or not sentence.strip():
         raise ValueError("Cannot parse an empty string.")
 
     if lang not in SUPPORTED_LANGUAGES:
