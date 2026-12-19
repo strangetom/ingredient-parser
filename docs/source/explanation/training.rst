@@ -156,7 +156,7 @@ For the first two cases, two key metrics are used to evaluate the model:
 
 .. tip::
 
-    See the `Parser Model Card <https://github.com/strangetom/ingredient-parser/blob/master/ingredient_parser/en/data/ModelCard.en.md>`_ for the current model performance, which shows the performance for the corrected model output.
+    See the `Parser Model Card <https://github.com/strangetom/ingredient-parser/blob/master/ingredient_parser/en/data/ModelCard.parser.en.md>`_ for the current model performance, which shows the performance for the corrected model output.
 
 To aid in assessing the model performance in more detail, a number of optional outputs can be created by using the following arguments to the ``train.py`` command.
 

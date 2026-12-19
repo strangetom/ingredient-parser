@@ -21,6 +21,7 @@ from ._ff_constants import (
 )
 from ._ff_dataclasses import IngredientToken
 from ._ff_utils import (
+    is_mixture_phrase,
     prepare_tokens,
     strip_ambiguous_leading_adjectives,
 )
@@ -93,6 +94,11 @@ def match_foundation_foods(
     name_tokens = [IngredientToken(token, tag) for token, tag in zip(tokens, pos_tags)]
 
     name_tokens = strip_ambiguous_leading_adjectives(name_tokens)
+
+    if is_mixture_phrase(name_tokens):
+        logger.debug("Not matching FDC ingredient for mixture phrase: %s", tokens)
+        return None
+
     logger.debug("Matching FDC ingredient for ingredient name tokens: %s", tokens)
     prepared_tokens = prepare_tokens(tuple(name_tokens))
     if not prepared_tokens:

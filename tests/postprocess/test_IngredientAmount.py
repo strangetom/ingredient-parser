@@ -64,11 +64,11 @@ class TestPostProcessor_IngredientAmount:
         are pluralised correctly.
         """
         amount = ingredient_amount_factory(
-            quantity="2", unit="can", text="2 can", confidence=0, starting_index=0
+            quantity="2", unit="wheel", text="2 wheel", confidence=0, starting_index=0
         )
 
-        assert amount.unit == "cans"
-        assert amount.text == "2 cans"
+        assert amount.unit == "wheels"
+        assert amount.text == "2 wheels"
         assert amount.unit_system == UnitSystem.OTHER
 
     def test_pluralisation_pint_unit(self):
@@ -263,8 +263,8 @@ class Test_IngredientAmount_convert_to:
         """
         amount = ingredient_amount_factory(
             quantity="1",
-            unit="can",
-            text="1 can",
+            unit="wheel",
+            text="1 wheel",
             confidence=0,
             starting_index=0,
         )
@@ -286,3 +286,41 @@ class Test_IngredientAmount_convert_to:
 
         with pytest.raises(TypeError):
             _ = amount.convert_to("ml")
+
+    def test_range(self):
+        """
+        Test that the a range in kg is correctly converted to a range in grams,
+        including updating the text.
+        """
+        amount = ingredient_amount_factory(
+            quantity="1-2", unit="kg", text="1-2 kg", confidence=0, starting_index=0
+        )
+
+        converted = amount.convert_to("g")
+
+        assert converted.quantity == Fraction(1000, 1)
+        assert converted.quantity_max == Fraction(2000, 1)
+        assert converted.unit == UREG("gram").units
+        assert converted.text == "1000-2000 grams"
+        assert converted.unit_system == UnitSystem.METRIC
+
+    def test_range_with_fraction(self):
+        """
+        Test that the a range in kg is correctly converted to a range in grams,
+        including updating the text.
+        """
+        amount = ingredient_amount_factory(
+            quantity="1-1#1$2",
+            unit="kg",
+            text="1-1½ kg",
+            confidence=0,
+            starting_index=0,
+        )
+
+        converted = amount.convert_to("g")
+
+        assert converted.quantity == Fraction(1000, 1)
+        assert converted.quantity_max == Fraction(1500, 1)
+        assert converted.unit == UREG("gram").units
+        assert converted.text == "1000-1500 grams"
+        assert converted.unit_system == UnitSystem.METRIC

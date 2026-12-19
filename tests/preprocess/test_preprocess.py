@@ -65,6 +65,22 @@ def normalise_test_cases() -> list[tuple[str, ...]]:
             "½ - ¾ cup heavy cream, plus extra for brushing the tops of the scones",
             "#1$2-#3$4 cup heavy cream, plus extra for brushing the tops of the scones",
         ),
+        (
+            "2 1/4-ounce packages unflavored gelatin",
+            "2 #1$4 ounce packages unflavored gelatin",
+        ),
+        (
+            '1 ½" piece peeled ginger, thinly sliced',
+            '1 #1$2" piece peeled ginger, thinly sliced',
+        ),
+        (
+            "1½–1¾ lb. skinless, boneless chicken pieces",
+            "1#1$2-1#3$4 lb skinless, boneless chicken pieces",
+        ),
+        (
+            "8 2/3-inch slices stale coarse country-style bread, crust removed",
+            "8 #2$3 inch slices stale coarse country-style bread, crust removed",
+        ),
     ]
 
 
@@ -85,7 +101,6 @@ class TestPreProcessor_sentence_features:
         expected = [
             {
                 "bias": "",
-                "sentence_length": "4",
                 "pos": "CD",
                 "stem": "!num",
                 "is_punc": False,
@@ -114,6 +129,7 @@ class TestPreProcessor_sentence_features:
                 "pos+segment": "CD+0",
                 "number_type+next_is_unit": "fraction+True",
                 "pos_ngram_centered": "<BOS>+CD+NN",
+                "sentence_length": "4",
                 "starts_with_qty": True,
                 "starts_with_unit": False,
                 "has_or": False,
@@ -170,7 +186,6 @@ class TestPreProcessor_sentence_features:
             },
             {
                 "bias": "",
-                "sentence_length": "4",
                 "pos": "NN",
                 "stem": "cup",
                 "is_punc": False,
@@ -197,6 +212,7 @@ class TestPreProcessor_sentence_features:
                 "is_unit+prev_num": "True+True",
                 "pos+segment": "NN+0",
                 "pos_ngram_centered": "CD+NN+NN",
+                "sentence_length": "4",
                 "starts_with_qty": True,
                 "starts_with_unit": False,
                 "has_or": False,
@@ -256,7 +272,6 @@ class TestPreProcessor_sentence_features:
             },
             {
                 "bias": "",
-                "sentence_length": "4",
                 "pos": "NN",
                 "stem": "chicken",
                 "is_punc": False,
@@ -285,6 +300,7 @@ class TestPreProcessor_sentence_features:
                 "is_unit+prev_num": "False+False",
                 "pos+segment": "NN+0",
                 "pos_ngram_centered": "NN+NN+NN",
+                "sentence_length": "4",
                 "starts_with_qty": True,
                 "starts_with_unit": False,
                 "has_or": False,
@@ -344,7 +360,6 @@ class TestPreProcessor_sentence_features:
             },
             {
                 "bias": "",
-                "sentence_length": "4",
                 "pos": "NN",
                 "stem": "broth",
                 "is_punc": False,
@@ -369,10 +384,13 @@ class TestPreProcessor_sentence_features:
                 "segment_position": "LAST",
                 "segment_length": "3-4",
                 "segment_starts_with_qty": True,
+                "prev_content_stem": "chicken",
+                "prev_content_stem+stem": "chicken+broth",
                 "prev_stem+stem": "chicken+broth",
                 "is_unit+prev_num": "False+False",
                 "pos+segment": "NN+0",
                 "pos_ngram_centered": "NN+NN+<EOS>",
+                "sentence_length": "4",
                 "starts_with_qty": True,
                 "starts_with_unit": False,
                 "has_or": False,

@@ -248,9 +248,10 @@ class IngredientAmount:
             if not unit_text.endswith("s"):
                 unit_text += "s"
 
-        converted_amount.text = (
-            fraction_obj_to_str(q_converted.magnitude) + " " + unit_text
-        )
+        quantity_text = fraction_obj_to_str(q_converted.magnitude)
+        if self.RANGE:
+            quantity_text += "-" + fraction_obj_to_str(q_max_converted.magnitude)
+        converted_amount.text = quantity_text + " " + unit_text
 
         return converted_amount
 

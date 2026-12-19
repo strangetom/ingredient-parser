@@ -11,7 +11,7 @@ from fractions import Fraction
 from importlib.resources import as_file, files
 from itertools import groupby, islice
 from operator import itemgetter
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 import pint
 
@@ -130,13 +130,17 @@ def incremental_sublists(sequence: list[T], reverse: bool = False) -> list[list[
         return [sequence[: i + 1] for i in range(len(sequence))]
 
 
-def show_model_card(lang: str = "en") -> None:
+def show_model_card(
+    lang: str = "en", model: Literal["parser", "tagger"] = "parser"
+) -> None:
     """Open model card for specified language in default application.
 
     Parameters
     ----------
     lang : str, optional
         Selected language to open model card for.
+    model : Literal["parser", "tagger"], optional
+        Select model to open model card for.
 
     Raises
     ------
@@ -148,7 +152,14 @@ def show_model_card(lang: str = "en") -> None:
     if lang not in SUPPORTED_LANGUAGES:
         raise ValueError(f'Unsupported language "{lang}"')
 
-    with as_file(files(__package__) / lang / f"data/ModelCard.{lang}.md") as p:
+    if model == "parser":
+        path = f"data/ModelCard.parser.{lang}.md"
+    elif model == "tagger":
+        path = f"data/ModelCard.tagger.{lang}.md"
+    else:
+        raise ValueError(f"Unknown model: '{model}'")
+
+    with as_file(files(__package__) / lang / path) as p:
         if not p.exists():
             raise FileNotFoundError(f"Could not find Model Card at {p}")
 

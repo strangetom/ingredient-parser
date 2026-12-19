@@ -12,9 +12,10 @@ from typing import Callable
 
 import numpy as np
 
-from .._loaders import load_embeddings_model
+from .._constants import MIXTURE_PHRASES
+from .._loaders import load_embeddings_model, load_pos_tagger_model
 from .._tokenize import tokenize
-from .._utils import get_pos_tagger, stem
+from .._utils import stem
 from ._ff_constants import (
     AMBIGUOUS_ADJECTIVES,
     NEGATION_TOKENS,
@@ -341,7 +342,7 @@ def load_fdc_ingredients() -> list[FDCIngredient]:
         List of FDC ingredients.
     """
     logger = logging.getLogger("ingredient-parser.fdc")
-    tagger = get_pos_tagger()
+    tagger = load_pos_tagger_model()
 
     foundation_foods = []
     with as_file(files(__package__).joinpath("..", "data/fdc_ingredients.csv.gz")) as p:
@@ -461,6 +462,28 @@ def tokenize_fdc_description(
         embedding_pos_tags=prepared_embedding_pos_tags,
         embedding_weights=embedding_weights,
     )
+
+
+def is_mixture_phrase(tokens: list[IngredientToken]) -> bool:
+    """Return True if phrase starts with "a mixture", "a mix", "a combination" etc.
+
+    Parameters
+    ----------
+    phrase_indices : tuple[int, ...]
+        Indices of tokens within name_idx list.
+    name_idx : list[int]
+        List of token indices for tokens with NAME label.
+
+    Returns
+    -------
+    bool
+        True if phrase is mixture phrase, else False.
+    """
+    phrase = tuple(t.token for t in tokens[:2])
+    if phrase in MIXTURE_PHRASES:
+        return True
+
+    return False
 
 
 def strip_ambiguous_leading_adjectives(

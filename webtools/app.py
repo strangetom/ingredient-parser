@@ -7,6 +7,7 @@ import traceback
 from fractions import Fraction
 from http import HTTPStatus
 from importlib.metadata import PackageNotFoundError, distribution
+from itertools import zip_longest
 from typing import Any
 
 from _globals import (
@@ -487,12 +488,34 @@ def labeller_search():
                 )
 
             # Convert tokens field to required format for frontend
-            matches = [
-                {**m, "tokens": list(zip(m["tokens"], m["labels"]))} for m in matches
-            ]
+            formatted_matches = []
+            for m in matches:
+                if len(m["labels"]) > len(m["tokens"]):
+                    formatted_matches.append(
+                        {
+                            **m,
+                            "tokens": list(
+                                zip_longest(m["tokens"], m["labels"], fillvalue="<unk>")
+                            ),
+                        }
+                    )
+                elif len(m["tokens"]) > len(m["labels"]):
+                    formatted_matches.append(
+                        {
+                            **m,
+                            "tokens": list(
+                                zip_longest(m["tokens"], m["labels"], fillvalue="OTHER")
+                            ),
+                        }
+                    )
+                else:
+                    formatted_matches.append(
+                        {**m, "tokens": list(zip(m["tokens"], m["labels"]))}
+                    )
+
             data_response = {
-                "data": matches[offset : offset + 250],
-                "total": len(matches),
+                "data": formatted_matches[offset : offset + 250],
+                "total": len(formatted_matches),
                 "offset": offset,
             }
             return jsonify(data_response)

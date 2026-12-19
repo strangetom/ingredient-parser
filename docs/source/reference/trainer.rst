@@ -3,5 +3,5 @@
 Trainer
 ==========
 
-.. automodule:: train
-   :members: train_single, train_multiple, grid_search
+.. automodule:: train.parser
+   :members: train_single_parser, train_multiple_parser, grid_search_parser

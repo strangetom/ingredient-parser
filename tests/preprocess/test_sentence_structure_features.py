@@ -7,28 +7,28 @@ class Test_multi_ingredient_phrase_features:
         Test that multi ingredient phrase is correctly identified.
         """
         p = PreProcessor("2 tbsp chicken or beef stock", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_multi_ingredient_phrase_detection_with_name_mod(self):
         """
         Test that multi ingredient phrase with name modifier is correctly identified.
         """
         p = PreProcessor("2 tbsp hot chicken or beef stock", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2, 3], [5, 6])]
 
     def test_multi_ingredient_phrase_detection_with_leading_size(self):
         """
         Test that multi ingredient phrase with leading size is correctly identified.
         """
         p = PreProcessor("2 small red or green chilli peppers", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5, 6])]
 
     def test_extended_multi_ingredient_phrase_detection(self):
         """
         Test that extended multi ingredient phrase is correctly identified.
         """
         p = PreProcessor("2 tbsp olive, vegetable or sunflower oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6, 7])]
 
     def test_extended_multi_ingredient_phrase_detection_comma(self):
         """
@@ -36,22 +36,32 @@ class Test_multi_ingredient_phrase_features:
         identified.
         """
         p = PreProcessor("2 tbsp olive, vegetable, or sunflower oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7, 8], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [7, 8])]
+
+    def test_longer_multi_ingredient_phrase_detection_comma(self):
+        """
+        Test that extended multi ingredient phrase containing two commas is correctly
+        identified.
+        """
+        p = PreProcessor(
+            "2 tbsp safflower, olive, vegetable, or sunflower oil", custom_units={}
+        )
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6], [9, 10])]
 
     def test_multi_ingredient_phrase_detection_determinant(self):
         """
         Test that multi ingredient phrase containing a determinant is correctly
         identified.
         """
-        p = PreProcessor("½ c grapeseed oil or any mild-flavored oil", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "MIP")]
+        p = PreProcessor("½ c grapeseed or any mild-flavored oil", custom_units={})
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5, 6])]
 
     def test_multi_ingredient_phrase_detection_and_or(self):
         """
         Test that multi ingredient phrase  using "and/or" is correctly identified.
         """
         p = PreProcessor("2 tbsp red and/or white wine", custom_units={})
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_multi_ingredient_phrase_detection_custom_units(self):
         """
@@ -61,7 +71,7 @@ class Test_multi_ingredient_phrase_features:
         p = PreProcessor(
             "2 barrels red or white wine", custom_units={"barrels": "barrel"}
         )
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5], "MIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4, 5])]
 
     def test_extended_multi_ingredient_phrase_detection_custom_units(self):
         """
@@ -71,7 +81,7 @@ class Test_multi_ingredient_phrase_features:
         p = PreProcessor(
             "2 barrels red, white or rose wine", custom_units={"barrels": "barrel"}
         )
-        assert p.sentence_structure.mip_phrases == [([2, 3, 4, 5, 6, 7], "EMIP")]
+        assert p.sentence_structure.mip_phrases == [([2], [4], [6, 7])]
 
     def test_mip_start_feature_unit(self):
         """
@@ -145,7 +155,7 @@ class Test_multi_ingredient_phrase_features:
     def test_within_mip_clause_feature_emip(self):
         """
         Test that the all tokens within the two clauses have the appropriate
-        with_mip_clause_* feature.
+        mip_clause and mip_clause_position features.
         """
         p = PreProcessor("2 tbsp olive, vegetable or sunflower oil", custom_units={})
 
@@ -153,12 +163,69 @@ class Test_multi_ingredient_phrase_features:
         for i, token_features in enumerate(p.sentence_features()):
             if i == 2:
                 assert token_features.get("mip_clause") == "-2"
+                assert token_features.get("mip_clause_position") == "FIRST"
             elif i == 4:
                 assert token_features.get("mip_clause") == "-1"
+                assert token_features.get("mip_clause_position") == "MID"
             elif i in [6, 7]:
                 assert token_features.get("mip_clause") == "0"
+                assert token_features.get("mip_clause_position") == "LAST"
             else:
                 assert token_features.get("mip_clause") is None
+                assert token_features.get("mip_clause_position") is None
+
+    def test_within_mip_clause_feature_eemip(self):
+        """
+        Test that the all tokens within the 4 clauses have the appropriate
+        mip_clause and mip_clause_position features.
+        """
+        p = PreProcessor(
+            "2 tbsp canola, olive, vegetable or sunflower oil", custom_units={}
+        )
+
+        # Assert that all tokens after the first two have the within_mip_clause feature.
+        for i, token_features in enumerate(p.sentence_features()):
+            if i == 2:
+                assert token_features.get("mip_clause") == "-3"
+                assert token_features.get("mip_clause_position") == "FIRST"
+            elif i == 4:
+                assert token_features.get("mip_clause") == "-2"
+                assert token_features.get("mip_clause_position") == "MID"
+            elif i == 6:
+                assert token_features.get("mip_clause") == "-1"
+                assert token_features.get("mip_clause_position") == "MID"
+            elif i in [8, 9]:
+                assert token_features.get("mip_clause") == "0"
+                assert token_features.get("mip_clause_position") == "LAST"
+            else:
+                assert token_features.get("mip_clause") is None
+                assert token_features.get("mip_clause_position") is None
+
+    def test_mip_clause_token_position(self):
+        """
+        Test that the mip_clause_token_position feature is set for tokens in MIP
+        clauses.
+        """
+        p = PreProcessor("5 large Gala, Granny Smith, Winesap, or other tart apples")
+        expected = [
+            None,
+            None,
+            "ONLY",
+            None,
+            "FIRST",
+            "LAST",
+            None,
+            "ONLY",
+            None,
+            None,
+            "FIRST",
+            "MID",
+            "LAST",
+        ]
+
+        assert [
+            f.get("mip_clause_token_position") for f in p.sentence_features()
+        ] == expected
 
 
 class Test_compound_sentence_features:

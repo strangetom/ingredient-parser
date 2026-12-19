@@ -119,6 +119,15 @@ UNITS = {
     "wedges": "wedge",
     "vials": "vial",
     "wheels": "wheel",
+    # These can units are each their own unit, based on some of the USDA's can sizes.
+    # These are the cans we suspect to most likely be seen. _convert_proper_nouns will
+    # convert the compound phrases e.g. "no. 1 can" into these units
+    "number_one_cans": "number_one_can",
+    "number_two_cans": "number_two_can",
+    "number_two_half_cans": "number_two_half_can",
+    "number_three_cans": "number_three_can",
+    "number_ten_cans": "number_ten_can",
+    "number_three_hundred_cans": "number_three_hundred_can",
 }
 
 
@@ -236,9 +245,11 @@ def _generate_string_number_regexes(
 STRING_NUMBERS_REGEXES = _generate_string_number_regexes(STRING_NUMBERS)
 
 # Unicode fractions and their replacements as string fractions
-# Most of the time we need to insert a space in front of the replacement so we don't
-# merge the replacement with the previous token i.e. 1½ != 11/2
-# However, if the prior chaacter is a hyphen, we don't want to insert a space as this
+# For positive fractions we insert an ascii unit separator before the string
+# representation to make sure we don't accidentally merge any precending number into the
+# string fraction e.g. 1½ -> 11/2. Instead we want 1½ -> 1\u001f1/2.
+# Python treats \u001f as white space so it is matched by the \s regex pattern.
+# However, if the prior character is a hyphen, we don't want to insert a space as this
 # will mess up any ranges
 UNICODE_FRACTIONS_TO_TEXT = {
     "-\u215b": "-1/8",
@@ -256,21 +267,21 @@ UNICODE_FRACTIONS_TO_TEXT = {
     "-\u2153": "-1/3",
     "-\u2154": "-2/3",
     "-\xbd": "-1/2",
-    "\u215b": " 1/8",
-    "\u215c": " 3/8",
-    "\u215d": " 5/8",
-    "\u215e": " 7/8",
-    "\u2159": " 1/6",
-    "\u215a": " 5/6",
-    "\u2155": " 1/5",
-    "\u2156": " 2/5",
-    "\u2157": " 3/5",
-    "\u2158": " 4/5",
-    "\xbc": " 1/4",
-    "\xbe": " 3/4",
-    "\u2153": " 1/3",
-    "\u2154": " 2/3",
-    "\xbd": " 1/2",
+    "\u215b": "\u001f1/8",
+    "\u215c": "\u001f3/8",
+    "\u215d": "\u001f5/8",
+    "\u215e": "\u001f7/8",
+    "\u2159": "\u001f1/6",
+    "\u215a": "\u001f5/6",
+    "\u2155": "\u001f1/5",
+    "\u2156": "\u001f2/5",
+    "\u2157": "\u001f3/5",
+    "\u2158": "\u001f4/5",
+    "\xbc": "\u001f1/4",
+    "\xbe": "\u001f3/4",
+    "\u2153": "\u001f1/3",
+    "\u2154": "\u001f2/3",
+    "\xbd": "\u001f1/2",
 }
 
 # Stop words - high frequency grammatical words derived from nltk.corpus.stopwords
@@ -522,3 +533,13 @@ OPEN_BRACKET = frozenset({"(", "["})
 CLOSE_BRACKET = frozenset({")", "]"})
 BREAKS = frozenset({",", ";"})
 OR_TOKENS = frozenset({"or", "and/or"})
+
+# Define phrases indicating a mixture or combination.
+MIXTURE_PHRASES = frozenset(
+    [
+        ("a", "mixture"),
+        ("a", "mix"),
+        ("a", "combination"),
+        ("any", "combination"),
+    ]
+)

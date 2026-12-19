@@ -98,7 +98,7 @@ If set to **True**, the :class:`IngredientAmount <ingredient_parser.dataclasses.
 
     This keyword argument will be removed in a future version.
 
-    Use the ``volumetric_units_system="imperial"`` for the same functionality.
+    Use ``volumetric_units_system="imperial"`` for the same functionality.
 
 Default: **False**
 
@@ -154,6 +154,33 @@ The following options are available to select between the different systems.
 +------------------+-------------------------------------------------------------+
 
 This option has no effect if ``string_units=True``.
+
+``standard_cans``
+^^^^^^^^^^^^^^^^^
+
+Default: **True**
+
+If the sentence includes the unit ``cans`` or `standard sizes of cans <https://food.unl.edu/article/how-interpret-can-size-numbers/>`_, map the unit to custom :class:`pint.Unit` objects that correspond to the appropriate volume.
+
+.. topic:: Example
+
+    .. code:: python
+
+        >>> parse_ingredient("1 No. 1 can baked beans").amount[0].unit
+        <Unit('number_one_can')>
+
+        >>> parse_ingredient("1 No. 1 can baked beans").amount[0].unit.convert_to("fluid_ounce").text
+        "10.45 ounces"
+
+If set to **False**, ``cans`` units are returned as strings.
+
+.. topic:: Example
+
+    .. code:: python
+
+        >>> parse_ingredient("1 No. 1 can baked beans", standard_cans=False).amount[0].unit
+        "No. 1 cans"
+
 
 ``foundation_foods``
 ^^^^^^^^^^^^^^^^^^^^

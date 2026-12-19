@@ -24,15 +24,18 @@ from ._constants import (
     UNITS,
 )
 from ._regex import (
+    CAN_NUMBER_PATTERN,
     CURRENCY_PATTERN,
     DUPE_UNIT_RANGES_PATTERN,
     EXPANDED_RANGE,
     FRACTION_PARTS_PATTERN,
     HYPHEN_SPLIT_NAME_PATTERN,
     INCH_SIZE_PATTERN,
+    NUMBER_CAN_PATTERN,
     QUANTITY_UNITS_PATTERN,
     QUANTITY_X_PATTERN,
     STRING_QUANTITY_HYPHEN_PATTERN,
+    UNICODE_FRACTION_PATTERN,
     UNITS_HYPHEN_QUANTITY_PATTERN,
     UNITS_QUANTITY_PATTERN,
     UNITS_WITH_TRAILING_PERIOD,
@@ -73,15 +76,13 @@ CONTEXT_FEATURES = frozenset(
         "is_punc",
         "is_size",
         "is_unit",
+        "mip_clause",
         "mip_end",
         "mip_start",
         "number_type",
         "pos",
         "stem",
         "within_mip",
-        "within_mip_clause_-1",
-        "within_mip_clause_-2",
-        "within_mip_clause_0",
         "word_shape",
     ]
 )
@@ -270,6 +271,7 @@ class PreProcessor:
             self._replace_unicode_fractions,
             combine_quantities_split_by_and,
             self._identify_fractions,
+            self._convert_unit_phrases,
             self._split_quantity_and_units,
             self._remove_unit_trailing_period,
             replace_string_range,
@@ -288,7 +290,7 @@ class PreProcessor:
     def _remove_price_annotations(self, sentence: str) -> str:
         """Remove price annotations like ($0.20), (£1.50), etc. from the sentence.
 
-        Allows whitespace to occur after openining parenthesis, after currency symbol
+        Allows white space to occur after opening parenthesis, after currency symbol
         and before closing parenthesis.
 
         Parameters
@@ -419,51 +421,218 @@ class PreProcessor:
         # Replace unicode FRACTION SLASH (U+2044) with forward slash
         sentence = sentence.replace("\u2044", "/")
 
-        matches = FRACTION_PARTS_PATTERN.findall(sentence)
+        def substitute_fraction(match: re.Match) -> str:
+            """Substitute fraction identified by FRACTION_PARTS_PATTERN regex.
 
-        if not matches:
-            return sentence
+            The fraction is converted to the 'intermediate' form e.g. #1$2 so that it
+            can recovered during post-processing.
 
-        # This is a bit of a hack.
-        # If a fraction appears multiple times but in different forms e.g. 1/2 and
-        # 1 1/2, then
-        # we need to replace the longest one first, otherwise both instance of 1/2
-        # would be replaced at the same time which would mean that the instance of
-        # 1 1/2 would end up as 1 0.5 instead of 1.5
-        # Before we sort, we need to strip any space from the start and end.
-        matches = [match.strip() for match in matches]
-        matches.sort(key=len, reverse=True)
+            If the sum of the numerator and denominator of the fraction is 100, no
+            substitution is made because it assumes this represents a lean-to-fat ratio
+            for ground meat.
 
-        for match in matches:
-            # Skip percentage-breakdown ratios like 80/20 (lean-to-fat grades on
-            # ground meat). These look like fractions to the regex but aren't:
-            # treating them as such collapses the ratio into a single token where
-            # it semantically belongs as part of the ingredient name. The
-            # discriminator only fires on bare X/Y where X+Y==100; compound forms
-            # like "3 1/2" are always kept as fractions.
-            if " " not in match:
+            The re.Match object contains the following named groups:
+            * integer - comprising any integer leading a fraction plus the white space
+                        between the integer and fraction.
+            * fraction - comprising the numerator and denominator separated by "/".
+            * joined_word - comprising word joined to the fraction (e.g. by a hyphen)
+            * next_word - comprising the next word following joined_word.
+            * trailing - comprising the full capture group of joined_word and next_word.
+
+            Parameters
+            ----------
+            match : re.Match
+                Match objection containing the parts of the match.
+
+            Returns
+            -------
+            str
+                Replacement string.
+            """
+            # Create tuple of LENGTH_UNITS and "
+            _length_units = tuple(['"', *LENGTH_UNITS])
+
+            # Replace '/' with '$' in fraction.
+            frac = match.group("fraction").replace("/", "$")
+
+            if not match.group("integer"):
+                # If there's no integer part, check if the fraction part is a
+                # percentage ratio like 80/20 (lean-to-fat grades on ground meat).
+                # These look like fractions to the regex but aren't, and treating them
+                # as if they are fraction will collapse them into a single numeric
+                # token when if should really belong in the names.
+                # The discriminator fires on X/Y fraction where X+Y=100.
                 try:
-                    n_str, d_str = match.split("/")
+                    n_str, d_str = match.group("fraction").split("/")
                     if int(n_str) + int(d_str) == 100:
-                        continue
+                        # Return unchanged
+                        return match.group()
                 except (ValueError, IndexError):
                     pass
 
-            # Replace / with $
-            replacement = match.replace("/", "$")
-            # If there's a space in the match, replace with #, otherwise prepend #
-            if " " in replacement:
-                replacement = CONSECUTIVE_SPACES.sub("#", replacement)
+                # Prepend the fraction with "#" and append the trailing group (if
+                # present).
+                replacement = "#" + frac
+                if trailing := match.group("trailing"):
+                    replacement += trailing
             else:
-                replacement = "#" + replacement
-            sentence = sentence.replace(match, replacement)
+                # There is an integer part, so we need to decide if we're going to join
+                # it with the fraction.
+                #
+                # The decision is based on the following cases.
+                # * If there are multiple integers before the fraction, then the integer
+                #   directly before the fraction should be joined to the fraction.
+                # * If the fraction was a unicode fraction joined to an integer, then
+                #   the integer should be joined to the fraction.
+                # * If the integer > 1 and the word after the fraction is a plural unit
+                #   then the integer should *not* be joined to the fraction.
+                # * If the integer == 1 and the word after the fraction is a singular
+                #   unit and the word joined to the fraction is a length or singular
+                #   unit, then the integer should *not* be joined to the fraction.
+                # Otherwise, the integer should be joined to the fraction.
 
-        return sentence
+                if match.group("integer").endswith("\u001f") and not match.group(
+                    "integer"
+                ).endswith(" \u001f"):
+                    # If the integer group ends with \u001f (ASCII unit separator) after
+                    # the integer, then the fraction was originally a unicode fraction
+                    # joined to the preceding integer e.g. 1½.
+                    # In these cases, we want to join the integer and fraction together.
+                    joined_unicode_fraction = True
+                    integer = int(match.group("integer").removesuffix("\u001f"))
+                else:
+                    joined_unicode_fraction = False
+                    integer = int(match.group("integer").removesuffix("\u001f"))
+
+                joined_word = match.group("joined_word")
+                next_word = match.group("next_word")
+
+                if match.group("leading_number") or joined_unicode_fraction:
+                    # If there are multiple adjacent integers (i.e. leading_number is
+                    # not None), then always join the integer group and fraction.
+                    # For example "2 13 3/4-ounce cans ..."
+                    # Join integer and fraction.
+                    replacement = match.group("integer").rstrip() + "#" + frac
+                elif joined_word == "fl" and next_word == "oz":
+                    # If joined_word and next_word make "fl oz" then join because
+                    # they act as a single unit.
+                    replacement = match.group("integer").rstrip() + "#" + frac
+                elif integer > 1 and next_word in UNITS.keys():
+                    # The integer > 1 and next_word is a plural unit, so do *not* join
+                    # integer and fraction.
+                    replacement = match.group("integer").rstrip() + " #" + frac
+                elif (
+                    integer == 1
+                    and next_word in UNITS.values()
+                    and (
+                        joined_word.startswith(_length_units)
+                        or joined_word in UNITS.values()
+                    )
+                ):
+                    # The integer == 1 and next_word is a singular unit, so do *not*
+                    # join integer and fraction.
+                    # We check that joined_word starts with a unit to handle sentences
+                    # such as: "1 1/4-inch slice ..." or "1 1/2" piece ...".
+                    # We check that joined word is a singular unit to handle sentences
+                    # such as: "1 1/4-ounce envelop .." or "1 1/2-ounce package ..."
+                    replacement = match.group("integer").rstrip() + " #" + frac
+                else:
+                    # Join integer and fraction.
+                    replacement = match.group("integer").rstrip() + "#" + frac
+
+                # Prepend leading integer group (if present)
+                if leading := match.group("leading_number"):
+                    replacement = leading + replacement
+
+                # Append trailing group (if present).
+                if trailing := match.group("trailing"):
+                    replacement += trailing
+
+            return replacement
+
+        # We need to remove any remaining \u001f characters before returning.
+        # These are left over from the conversion of Unicode fractions to string
+        # fractions, specifically in the case where the fraction was not preceded by an
+        # integer. In this case, the regex match does not include this character so it
+        # will remain in the sentence unless removed explicitly.
+        # We replace with a space to ensure we haven't accidentally merged the fraction
+        # into the previous token.
+        return FRACTION_PARTS_PATTERN.sub(substitute_fraction, sentence).replace(
+            "\u001f", " "
+        )
+
+    def _convert_unit_phrases(self, sentence: str) -> str:
+        """Identify units that are more than one word and
+        convert them into single-word phrases
+
+
+        Parameters
+        ----------
+        sentence : str
+            Ingredient sentence.
+
+        Returns
+        -------
+        str
+            Ingredient sentence with unit phrases converted to single-word phrases
+
+        Examples
+        --------
+        >>> p = PreProcessor("")
+        >>> p._identify_fractions("1 no. 2 can of tomato puree")
+        "1 number_two_can of tomato puree"
+
+        >>> p = PreProcessor("")
+        >>> p._identify_fractions("1 number 2#1$2 can of chickpeas")
+        "1 number_two_half_can of chickpeas"
+
+        >>> p = PreProcessor("")
+        >>> p._identify_fractions("1 number 300 can of chickpeas")
+        "1 number_three_hundred_can of chickpeas"
+        """
+        # All regex patterns require the word "can" in the sentence, so if not present,
+        # we can skip this.
+        if "can" not in sentence:
+            return sentence
+
+        # This will handle a lot of the most common cases that anyone would be likely to
+        # run into, but is not 100% comprehensive.
+        def can_number_replacer(m: re.Match):
+            conversion = {
+                1.0: "number_one_can",
+                2.0: "number_two_can",
+                10.0: "number_ten_can",
+                3.0: "number_three_can",
+                2.5: "number_two_half_can",
+                300.0: "number_three_hundred_can",
+            }
+
+            # these groups are the possible positions for the numbers
+            x = next(filter(None, m.group(4, 6)))
+
+            if x == "2#1$2":
+                return "number_two_half_can"
+
+            # these are the \.\d groups, so their truthiness that x is \d.\d -
+            if any(m.group(5, 8)):
+                return conversion[f] if (f := float(x)) in conversion else m.string
+
+            # integer numbers
+            if x.isnumeric():
+                return conversion[float(x)]
+
+            return m.string
+
+        subbed = NUMBER_CAN_PATTERN.sub(
+            can_number_replacer,
+            sentence,
+        )
+        return CAN_NUMBER_PATTERN.sub(can_number_replacer, subbed)
 
     def _replace_unicode_fractions(self, sentence: str) -> str:
-        """Replace unicode fractions with a 'fake' ascii equivalent.
+        """Replace unicode fractions with a 'fake' ASCII equivalent.
 
-        The ascii equivalent is used because the replace_fake_fractions function can
+        The ASCII equivalent is used because the replace_fake_fractions function can
         deal with spaces between an integer and the fraction.
 
         Parameters
@@ -480,20 +649,41 @@ class PreProcessor:
         --------
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("½ cup icing sugar")
-        " 1/2 cup icing sugar"
+        "\x1f1/2 cup icing sugar"
 
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("3⅓ cups warm water")
-        "3 1/3 cups warm water"
+        "3\x1f1/3 cups warm water"
 
         >>> p = PreProcessor("")
         >>> p._replace_unicode_fractions("¼-½ teaspoon")
-        " 1/4-1/2 teaspoon"
+        "\x1f1/4-1/2 teaspoon"
         """
-        for f_unicode, f_ascii in UNICODE_FRACTIONS_TO_TEXT.items():
-            sentence = sentence.replace(f_unicode, f_ascii)
+        if sentence.isascii():
+            # If the sentence is all ASCII then it can't contain any Unicode fractions
+            # so skip checking.
+            return sentence
 
-        return sentence
+        def substitute(match: re.Match) -> str:
+            """Return ASCII equivalent of matching Unicode fraction.
+
+            For example:
+                -\u215b -> -1/8
+                \xbd -> 1/2
+
+            Parameters
+            ----------
+            match : re.Match
+                Regular expression match capturing Unicode fraction.
+
+            Returns
+            -------
+            str
+                ASCII equivalent of Unicode fraction
+            """
+            return UNICODE_FRACTIONS_TO_TEXT[match.group()]
+
+        return UNICODE_FRACTION_PATTERN.sub(substitute, sentence)
 
     def _split_quantity_and_units(self, sentence: str) -> str:
         """Insert space between quantity and unit.
@@ -736,7 +926,6 @@ class PreProcessor:
         for i, (text, pos) in enumerate(pos_tag(tokenize(sentence))):
             # Pre-compute these once because we need them in multiple places.
             token_is_numeric = is_numeric(text)
-            lower_text = text.lower()
 
             # Convert tokens:
             # * Singularise units, keeping track of indices of singularised tokens
@@ -750,27 +939,9 @@ class PreProcessor:
             else:
                 feat_text = text
 
-            # Get part of speech tag, with overrides for certain tokens.
             if token_is_numeric:
+                # Force numeric tokens to have "CD" tag.
                 pos = "CD"
-            elif lower_text in ["c", "g"]:
-                # Special cases for c (cup) and g (gram).
-                pos = "NN"
-            elif lower_text in ["and/or", "or", "and"]:
-                # Force 'and/or' tag to conjunction.
-                # Force OR tag to conjunction.
-                pos = "CC"
-            elif lower_text == "e.g.":
-                # Force "e.g." tag to preposition/subordinating conjunction .
-                pos = "IN"
-            elif lower_text == "/":
-                # Force "/" to have SYM tag.
-                pos = "SYM"
-            elif lower_text == "in" and i > 0 and tokens[i - 1].feat_text == "!num":
-                # If the text is "in" and the previous token is a number then this is
-                # mostly likely to be the abbreviation of inches rather than the
-                # preposition.
-                pos = "NN"
 
             features = TokenFeatures(
                 stem=stem(feat_text),
@@ -1169,6 +1340,7 @@ class PreProcessor:
 
         features |= self._ngram_features(token.feat_text)
         features |= self.sentence_structure.token_features(token.index)
+        features |= self._skip_features(token)
 
         return features
 
@@ -1202,6 +1374,69 @@ class PreProcessor:
             ngram_features["suffix_3"] = token[-3:].lower()
 
         return ngram_features
+
+    def _is_skip_token(self, token: Token) -> bool:
+        """Return True if token should be skipped over for the purposes of generating
+        skip features.
+
+        A token should be skipped if any of the following conditions are True:
+        * is numeric
+        * is unit
+        * is size
+        * is dimension
+        * is punctuation
+        * is in parentheses
+
+        Parameters
+        ----------
+        token : Token
+            Token to check.
+
+        Returns
+        -------
+        bool
+            True if token should be skipped, else False.
+        """
+        return (
+            token.feat_text == "!num"
+            or self.token_is_unit[token.index]
+            or self._is_size(token.index)
+            or token.features.is_dimension
+            or token.features.is_punc
+            or self._is_inside_parentheses(token.index)
+        )
+
+    def _skip_features(self, token: Token) -> FeatureDict:
+        """Generate skip features for token.
+
+        Skip features are features based on the previous "contentful" token to
+        the given token. A "contentful" token is defined as one that isn't a
+        number, unit, size etc. (See _is_skip_token for full list).
+
+        Parameters
+        ----------
+        token : Token
+            Token to generate skip features for.
+
+        Returns
+        -------
+        FeatureDict
+            Skip features.
+        """
+        skip_features: FeatureDict = {}
+        # Find the previous token
+        prev_idx = token.index - 1
+        while prev_idx >= 0 and self._is_skip_token(self.tokenized_sentence[prev_idx]):
+            prev_idx -= 1
+
+        if prev_idx >= 0:
+            prev_token = self.tokenized_sentence[prev_idx]
+            skip_features["prev_content_stem"] = prev_token.features.stem
+            skip_features["prev_content_stem+stem"] = (
+                prev_token.features.stem + "+" + token.features.stem
+            )
+
+        return skip_features
 
     def _pos_ngram(
         self, sentence_tags: list[str], index: int, offset: int

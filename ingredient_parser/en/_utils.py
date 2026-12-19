@@ -16,7 +16,6 @@ from .._common import (
     is_range,
 )
 from ..dataclasses import IngredientAmount
-from ..perceptron import PerceptronTagger
 from ._constants import (
     FLATTENED_UNITS_LIST,
     STRING_NUMBERS,
@@ -24,7 +23,7 @@ from ._constants import (
     UNITS,
     UNITS_RINDEX,
 )
-from ._loaders import load_ingredient_tagdict
+from ._loaders import load_pos_tagger_model
 from ._regex import (
     FRACTION_SPLIT_AND_PATTERN,
     PLURAL_UNIT_PATTERN,
@@ -38,6 +37,9 @@ VOLUMETRIC_UNITS_W_ALTERNATIVES = {
         "japanese": "jp_cup",
         "australian": "metric_cup",
         "metric": "metric_cup",
+    },
+    "can": {
+        "metric": "metric_can",
     },
     "floz": {
         "imperial": "imperial_fluid_ounce",
@@ -93,6 +95,16 @@ VOLUMETRIC_UNITS_W_ALTERNATIVES = {
     },
 }
 
+STANDARD_CAN_STRINGS = {
+    "number_one_can": "No. 1 can",
+    "number_two_can": "No. 2 can",
+    "number_two_half_can": "No. 2\xbd can",
+    "number_three_can": "Np. 3 can",
+    "number_ten_can": "No. 10 can",
+    "number_three_hundred_can": "No. 300 can",
+    "can": "can",
+}
+
 # List of units that pint interprets as incorrect unit
 # The comment indicates what pint interprets the unit as
 MISINTERPRETED_UNITS = [
@@ -121,7 +133,7 @@ UNIT_REPLACEMENTS = [
     (re.compile(r"\b(C)\b", re.I), "cup"),
     (re.compile(r"\b(qt)\b"), "quart"),
     (re.compile(r"\b(Cl)\b"), "centiliter"),
-    (re.compile(r"\b(G)\b", re.I), "gram"),
+    (re.compile(r"\b(G|GM)\b", re.I), "gram"),
     (re.compile(r"\b(Ml)\b"), "milliliter"),
     (re.compile(r"\b(Mm)\b"), "millimeter"),
     (re.compile(r"\b(Pt)\b"), "pint"),
@@ -156,25 +168,6 @@ def stem(token: str) -> str:
     return STEMMER.stem(token)
 
 
-@lru_cache
-def get_pos_tagger() -> PerceptronTagger:
-    """Cached function to return part of speech tagger.
-
-    The returned part of speech tagger is the default English part of speech tagger from
-    NLTK, but with it's tagdict updated with addition ingredient sentence specific
-    entries.
-
-    Returns
-    -------
-    PerceptronTagger
-        PerceptronTagger part of speech tagger object.
-    """
-    tagger = PerceptronTagger()
-    ingredient_tagdict = load_ingredient_tagdict()
-    tagger.tagdict.update(ingredient_tagdict)
-    return tagger
-
-
 def pos_tag(tokens: list[str]) -> list[tuple[str, str]]:
     """Tag tokens with parts of speech.
 
@@ -193,7 +186,7 @@ def pos_tag(tokens: list[str]) -> list[tuple[str, str]]:
     list[tuple[str, str]]
         List of (token, tag) pairs.
     """
-    tagger = get_pos_tagger()
+    tagger = load_pos_tagger_model()
     return tagger.tag(tokens)
 
 
@@ -581,6 +574,7 @@ def ingredient_amount_factory(
         "us_customary", "imperial", "metric", "australian", "japanese"
     ] = "us_customary",
     custom_units: dict[str, str] | None = None,
+    standard_cans: bool = True,
 ) -> IngredientAmount:
     """Create ingredient amount object from parts.
 
@@ -622,6 +616,14 @@ def ingredient_amount_factory(
     ], optional
         Set the country standard for volumetric units such as cups, tablespoon.
         This has no effect is string_units=True.
+    custom_units : dict | None, options
+        Dict of custom units as {plural: singular} pairs.
+        Default is None, which indicates no custom units.
+    standard_cans: bool, optional
+        If True, the unit "cans" (including specific sizes such as No. 1 can, #300 can)
+        is converted to a pint.Unit corresponding to the appropriate volume or mass.
+        If False, the unit "cans" is kept as a string.
+        Default is True.
 
     Returns
     -------
@@ -657,12 +659,22 @@ def ingredient_amount_factory(
         quantity_max = _quantity
 
     _unit = unit
-    # Convert unit to pint.Unit
-    if not string_units:
-        # If the unit is recognised in the pint unit registry, use
-        # a pint.Unit object instead of a string. This has the benefit
-        # of simplifying alternative unit representations into a single
-        # common representation
+    # Handle can units because the PreProcessor converted standard cans to string like
+    # number_one_can etc.
+    if unit in STANDARD_CAN_STRINGS:
+        if not string_units and standard_cans:
+            # Convert to pint.Unit if string_units=False and standard_cans=True.
+            _unit = convert_to_pint_unit(_unit, volumetric_units_system)
+        else:
+            # Otherwise, convert to a reasonable string.
+            _unit = STANDARD_CAN_STRINGS.get(unit, unit)
+
+        # We also need to convert the unit part of the text field to a sensible string.
+        text = text.replace(unit, STANDARD_CAN_STRINGS.get(unit, unit))
+    elif not string_units:
+        # If the unit is recognised in the pint unit registry, use a pint.Unit object
+        # instead of a string. This has the benefit of simplifying alternative unit
+        # representations into a single common representation.
         _unit = convert_to_pint_unit(_unit, volumetric_units_system)
 
     # Pluralise unit as necessary.

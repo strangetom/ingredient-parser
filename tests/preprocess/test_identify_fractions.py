@@ -14,14 +14,14 @@ def p():
 class TestPreProcessor_identify_fractions:
     def test_less_than_one(self, p):
         """
-        The fake fraction 1/2 is replaced with 0.5.
+        The fake fraction 1/2 is replaced with #1$2.
         """
         input_sentence = "1/2 cup sugar"
         assert p._identify_fractions(input_sentence) == "#1$2 cup sugar"
 
     def test_greater_than_one(self, p):
         """
-        The fake fraction 3 1/3 is replaced with 3.333.
+        The fake fraction 3 1/3 is replaced with 3#1$3.
         """
         input_sentence = "1 pound melted butter, about 3 1/3 cups"
         assert (
@@ -38,7 +38,7 @@ class TestPreProcessor_identify_fractions:
 
     def test_leading_space(self, p):
         """
-        The fake fraction 1/2 is replaced with 0.5.
+        The fake fraction 1/2 is replaced with #1$2.
         The input sentence starts with a space.
         """
         input_sentence = " 1/2 cup sugar"
@@ -153,3 +153,158 @@ class TestPreProcessor_identify_fractions:
         """
         input_sentence = "15/16 inch thick"
         assert p._identify_fractions(input_sentence) == "#15$16 inch thick"
+
+    def test_fraction_inch_thick_slice(self, p):
+        """
+        Test that the integer (1) and fraction (1/4) are not joined together.
+        This is because the integer is 1, the joined word starts with a length and the
+        next word (slice) is a singular unit.
+        """
+        input_sentence = "1 1/4-inch-thick slice white bread"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "1 #1$4-inch-thick slice white bread"
+        )
+
+    def test_fraction_inch_thick_slices(self, p):
+        """
+        Test that the integer (2) and fraction (1/4) are not joined together.
+        This is because the integer > 1 and the next word (slices) is a plural unit.
+        """
+        input_sentence = "2 1/4-inch-thick slices white bread"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "2 #1$4-inch-thick slices white bread"
+        )
+
+    def test_inch_piece_symbol(self, p):
+        """
+        Test that the integer (1) and fraction (1/2) are not joined together.
+        This is because the integer is 1, the joined word starts with a length (") and
+        the next word (piece) is a singular unit.
+        """
+        input_sentence = '1 1/2" piece ginger, peeled'
+        assert p._identify_fractions(input_sentence) == '1 #1$2" piece ginger, peeled'
+
+    def test_inch_piece_word(self, p):
+        """
+        Test that the integer (1) and fraction (1/2) are not joined together.
+        This is because the integer is 1, the joined word starts with a length and the
+        next word (piece) is a singular unit.
+        """
+        input_sentence = "1 1/2-inch piece ginger, peeled"
+        assert (
+            p._identify_fractions(input_sentence) == "1 #1$2-inch piece ginger, peeled"
+        )
+
+    def test_fraction_cubes(self, p):
+        """
+        Test that the integer (10) and fraction (1/2) are not joined together.
+        This is because the integer > 1 and the next word (cubes) is a plural unit.
+        """
+        input_sentence = "10 1/2-inch cubes nicely melting cheese"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "10 #1$2-inch cubes nicely melting cheese"
+        )
+
+    def test_fraction_joined_unit(self, p):
+        """
+        Test that the integer (1) and fraction (1/4) are not joined together.
+        This is because the the integer is 1, the joined word (ounce) is a singular
+        unit and the next word (packages) is a singular unit.
+        """
+        input_sentence = "1 1/4-ounce envelope gelatin"
+        assert p._identify_fractions(input_sentence) == "1 #1$4-ounce envelope gelatin"
+
+    def test_fraction_joined_unit_plural(self, p):
+        """
+        Test that the integer (2) and fraction (1/3) are not joined together.
+        This is because the the integer > 1 and the next word (packages) is a plural
+        unit.
+        """
+        input_sentence = "2 1/3-ounce packages active dry yeast"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "2 #1$3-ounce packages active dry yeast"
+        )
+
+    def test_multiple_leading_integers(self, p):
+        """
+        Test that the integer (13) and fraction (3/4) are joined together.
+        This is because there is an additional leading integer (2) in front of 13.
+        """
+        input_sentence = "2 13 3/4-ounce cans artichoke hearts"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "2 13#3$4-ounce cans artichoke hearts"
+        )
+
+    def test_fluid_ounce(self, p):
+        """
+        Test that the integer (3) and fraction (1/2) are joined together.
+        This is because the joined word (fl) and next word (oz) together make "fl oz".
+        """
+        input_sentence = "3 1/2fl oz champagne"
+        assert p._identify_fractions(input_sentence) == "3#1$2fl oz champagne"
+
+    def test_replaced_unicode_fraction_without_integer(self, p):
+        """
+        Test that the ASCII unit separator (\u001f) is not present in the output.
+        """
+        # Original sentence would have been "½ cup water"
+        input_sentence = "\u001f1/2 cup water"
+        assert p._identify_fractions(input_sentence) == " #1$2 cup water"
+
+    def test_replaced_unicode_fraction_with_integer(self, p):
+        """
+        Test that the ASCII unit separator (\u001f) is not present in the output and
+        the integer (5) and fraction (1/2) are joined.
+        This is because the presence of the unit separator indicates that the fraction
+        was originally a Unicode fraction joined to the integer.
+        """
+        # Original sentence would have been "5½ cups water"
+        input_sentence = "5\u001f1/2 cups water"
+        assert p._identify_fractions(input_sentence) == "5#1$2 cups water"
+
+    def test_fraction_range(self, p):
+        """
+        Test that the two fractions (1/4, 1/2) are converted to #1$4 and #1$2
+        respectively.
+        """
+        input_sentence = "5 stalks of celery, cut into 1⁄4-to 1⁄2-inch- thick slices"
+        assert (
+            p._identify_fractions(input_sentence)
+            == "5 stalks of celery, cut into #1$4-to #1$2-inch- thick slices"
+        )
+
+    def test_alternate_quantities_without_separation(self, p):
+        """
+        Test that the fraction (1/4) is converted to the intermediate form and a space
+        is inserted before it.
+        """
+        # Original sentence would have been "15g¼oz flour"
+        input_sentence = "15g\u001f1/4oz flour"
+        assert p._identify_fractions(input_sentence) == "15g #1$4oz flour"
+
+    def test_alternate_quantities_without_separation_with_integer(self, p):
+        """
+        Test that the integer (1) and fraction (1/4) are joined together.
+        This is because the presence of the unit separator indicates that the fraction
+        was originally a Unicode fraction joined to the integer.
+        """
+        # Original sentence would have been "75g1¼oz flour"
+        input_sentence = "75g1\u001f1/4oz flour"
+        assert p._identify_fractions(input_sentence) == "75g1#1$4oz flour"
+
+    def test(self, p):
+        """
+        Test that the integer (4) and fraction (1/2) are not joined together.
+        This is because the integer > 1 and next word (slices) is a plural unit.
+        """
+        # Original sentence would have been '4 ½"-thick slices country-style bread'
+        input_sentence = '4 \u001f1/2"-thick slices country-style bread'
+        assert (
+            p._identify_fractions(input_sentence)
+            == '4 #1$2"-thick slices country-style bread'
+        )

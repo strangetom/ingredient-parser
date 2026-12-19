@@ -5,9 +5,33 @@ import re
 from ._constants import FLATTENED_UNITS_LIST, LENGTH_UNITS, STRING_NUMBERS
 
 # Regex pattern for fraction parts.
+#
 # Matches 0+ numbers followed by 0+ white space characters followed by a number then
 # a forward slash then another number.
-FRACTION_PARTS_PATTERN = re.compile(r"(\d*\s*\d/\d+)")
+# Trailing words are also captured to help discriminate in cases where the integer
+# should not be joined to the fraction.
+# Similarly, leading number (as a integer or written text) is also captured (if present)
+# to help decide whether to join the integer to the fraction.
+FRACTION_PARTS_PATTERN = re.compile(
+    rf"""
+    # Optional group for additional leading integer or number written as text.
+    (?:
+        (?P<leading_number>(\d+|\b{"|".join(sorted(STRING_NUMBERS.keys()))}\b)\s+)    
+        # Positive lookahead for a following integer, so we only capture a leading
+        # number if it is followed by another integer.
+        (?=\d+\s+)
+    )?
+    (?P<integer>\d+\s+)?               # Integer capture group (optional)
+    (?P<fraction>\d+/\d+)              # Fraction capture group (mandatory)
+    (?P<trailing>                      # Optional trailing parts
+        \-?                            # Optional hyphen
+        (?P<joined_word>[a-zA-Z\-\"]+) # Word (exc. numbers, inc. " -)
+        \s+                            # One or more spaces
+        (?P<next_word>\b[a-zA-Z]+\b)   # One or more word characters
+    )?
+    """,
+    re.I | re.VERBOSE,
+)
 
 # Regex pattern for finding quantity and units without space between them.
 # Add additional strings to units set that aren't necessarily units, but we want to
@@ -152,3 +176,21 @@ PLURAL_UNIT_PATTERN = re.compile(r"\w+")
 # This is used when calculating the word_shape feature to collapse runs of consecutive
 # identical characters down to a maximum run length of 3.
 WORD_SHAPE_RUN_PATTERN = re.compile(r"(.)\1{3,}")
+
+# Regular expressions to catch "no. <number> can" or "number <number> can", based on the
+# 2025 USDA AMS Technical Procedures (page 65). Since this is a fairly niche corner
+# case, the goal is just to catch the most likely can sizes to be seen in a recipe.
+# e.g. "No. 1 can", "number 2 can", "No 2 1/2 cans" etc.
+NUMBER_CAN_PATTERN = re.compile(
+    r"((n(o\.?|umber) +(\d+(\.\d)?|\d*#\d\$\d))|#((\d+(\.\d)?)|\d*#\d\$\d)) +cans?",
+    re.I,
+)
+# e.g. "1 can (No. 1)", "2 cans (#300)" etc.
+CAN_NUMBER_PATTERN = re.compile(
+    r"cans? \(((n(o\.?|umber) +(\d+(\.\d)?|\d*#\d\$\d))|#((\d+(\.\d)?)|\d*#\d\$\d))\)",
+    re.I,
+)
+
+# Regular expression to match a unicode fraction, with an optional minus sign preceding
+# the fraction.
+UNICODE_FRACTION_PATTERN = re.compile(r"-?[\u00bc-\u00be\u2153-\u215e]")

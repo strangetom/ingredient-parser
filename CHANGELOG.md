@@ -1,5 +1,28 @@
 # Changelog
 
+### 2.11.0
+
+> [!IMPORTANT]
+>
+> NLTK's part of speech tagger weights are no longer required. If your application downloads the weights separately (e.g. into a docker container) then that is no longer required.
+
+* Replace NLTK's part of speech tagger with a custom tagger trained specifically on recipe ingredient sentences. This part of speech tagger is smaller in size and more accurate, and does not require downloading the model weights separately. See the docs [here](https://ingredient-parser.readthedocs.io/en/latest/explanation/appendix/pos-tags.html) for more details.
+
+* Further optimizations to the `PostProcessor` to improve execution performance.
+
+* Reduce parser model size on disk by removing redundant information and optimizing data structure.
+
+* Bugfixes:
+
+  * Convert `gm` (grams) to a `pint.Unit` object (@[MaeIsGroovy](https://github.com/MaeIsGroovy))
+
+  * Define custom units for specific can sizes (e.g. No. 1, No. 2 etc) and generic cans (with metric (400 g) and US customary (14.6 fl oz) versions) (@[yashBhosale](https://github.com/yashBhosale))
+    * This functionality is controlled with the new `standard_cans` keyword argument for `parse_ingredient`, which is True by default. See the docs [here](https://ingredient-parser.readthedocs.io/en/tutorials/options.html#standard-cans) for more details.
+
+  * Don't attempt to find a foundation foods match for ingredient names that are mixture phrases (e.g. "a mix", "a mixture", "a combination").
+
+  * Improve the long-standing issue of fractions being incorrectly joined to a preceding integer in sentences such as "1 1/2-inch thick slice bread", "2 1/4-ounce packages dried yeast".
+
 ### 2.10.0
 
 * Recognise `shredded` as preparation in whole-chicken sentences regardless of word order, keeping `whole` in the ingredient name. (@[anthonypaddison](https://github.com/anthonypaddison))
