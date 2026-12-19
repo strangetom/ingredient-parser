@@ -17,7 +17,7 @@
   * Convert `gm` (grams) to a `pint.Unit` object (@[MaeIsGroovy](https://github.com/MaeIsGroovy))
 
   * Define custom units for specific can sizes (e.g. No. 1, No. 2 etc) and generic cans (with metric (400 g) and US customary (14.6 fl oz) versions) (@[yashBhosale](https://github.com/yashBhosale))
-    * This functionality is controlled with the new `standard_cans` keyword argument for `parse_ingredient`, which is True by default. See the docs [here](https://ingredient-parser.readthedocs.io/en/tutorials/options.html#standard-cans) for more details.
+    * This functionality is controlled with the new `standard_cans` keyword argument for `parse_ingredient`, which is True by default. See the docs [here](https://ingredient-parser.readthedocs.io/en/latest/tutorials/options.html#standard-cans) for more details.
 
   * Don't attempt to find a foundation foods match for ingredient names that are mixture phrases (e.g. "a mix", "a mixture", "a combination").
 
