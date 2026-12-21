@@ -51,3 +51,21 @@ class TestParserArgumentValidation:
         """
         with pytest.raises(ValueError, match="Cannot parse an empty string"):
             _ = parse_multiple_ingredients(["1 apple", "  ", "2 pears"])
+
+    @pytest.mark.parametrize("sentence", ["($0.20)", "&nbsp;", "($0.20) ($1.00)"])
+    def test_empty_after_normalisation(self, sentence):
+        """
+        Test that a ValueError is raised when the sentence has no tokens after
+        normalisation.
+        """
+        with pytest.raises(ValueError, match="no tokens after normalisation"):
+            _ = parse_ingredient(sentence)
+
+        with pytest.raises(ValueError, match="no tokens after normalisation"):
+            _ = inspect_parser(sentence)
+
+    def test_ordinary_sentence_unaffected(self):
+        """
+        Test that ordinary sentences, including ones with a price annotation, parse.
+        """
+        assert parse_ingredient("1 apple ($0.20)").name[0].text == "apple"

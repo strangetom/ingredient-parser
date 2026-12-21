@@ -209,6 +209,11 @@ class PreProcessor:
 
         self.singularised_indices = []
         self.tokenized_sentence = self._calculate_tokens(self.sentence)
+        if not self.tokenized_sentence:
+            raise ValueError(
+                f"Cannot pre-process sentence with no tokens after normalisation: "
+                f"'{input_sentence}'."
+            )
         # Create a reusable Disambiguator object for resolving ambiguous features
         # for tokens.
         self.disambiguator = Disambiguator(
