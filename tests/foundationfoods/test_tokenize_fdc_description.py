@@ -113,7 +113,7 @@ class TestTokenizeFDCDescription:
         description = "Chocolate, dark, 60-69% cacao solids"
 
         expected_tokens = ["chocol", "dark", "60%", "69%", "cacao", "solid"]
-        expected_pos_tags = ["NN", "JJ", "NN", "NN", "NN", "NNS"]
+        expected_pos_tags = ["NN", "JJ", "CD", "CD", "NN", "NNS"]
         expected_weights = [1.0, 1.0 - 1e-3, 1 - 2e-3, 1 - 2e-3, 1 - 2e-3, 1 - 2e-3]
         with tagger.cache_context() as t:
             assert tokenize_fdc_description(

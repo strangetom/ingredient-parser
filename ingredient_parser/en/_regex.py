@@ -190,3 +190,7 @@ CAN_NUMBER_PATTERN = re.compile(
     r"cans? \(((n(o\.?|umber) +(\d+(\.\d)?|\d*#\d\$\d))|#((\d+(\.\d)?)|\d*#\d\$\d))\)",
     re.I,
 )
+
+# Regular expression to match a unicode fraction, with an optional minus sign preceding
+# the fraction.
+UNICODE_FRACTION_PATTERN = re.compile(r"-?[\u00bc-\u00be\u2153-\u215e]")

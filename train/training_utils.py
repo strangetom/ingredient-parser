@@ -116,6 +116,7 @@ def create_confusion_matrix(
     predictions: list[list[str]],
     truths: list[list[str]],
     figure_path="confusion_matrix.svg",
+    min_errors: int = 10,
 ) -> None:
     """Plot and save a confusion matrix for token labels.
 
@@ -127,6 +128,8 @@ def create_confusion_matrix(
         True labels for each test sentence.
     figure_path : str, optional
         Path to save figure to.
+    min_errors: int, optional,
+        Minimum off-diagonal error count required to keep label in confusion matrix.s
     """
     # Flatten prediction and truth lists
     flat_predictions = list(chain.from_iterable(predictions))
@@ -134,11 +137,27 @@ def create_confusion_matrix(
     labels = sorted(set(flat_truths) | set(flat_predictions))
 
     cm = confusion_matrix(flat_truths, flat_predictions, labels=labels)
-    np.fill_diagonal(cm, -1)
-    fig, ax = plt.subplots(figsize=(10, 10))
 
-    fig, ax = plt.subplots(figsize=(10, 10))
-    ConfusionMatrixDisplay(cm, display_labels=labels).plot(ax=ax, colorbar=False)
+    off_diag = cm.copy()
+    np.fill_diagonal(off_diag, 0)
+    max_errors_per_label = np.maximum(off_diag.max(axis=1), off_diag.max(axis=0))
+    keep_idx = np.flatnonzero(max_errors_per_label >= min_errors)
+    if len(keep_idx) == 0:
+        logger.info(
+            "No labels have at least %d off-diagonal errors; skipping plot.",
+            min_errors,
+        )
+        return
+
+    cm = cm[np.ix_(keep_idx, keep_idx)]
+    filtered_labels = [labels[i] for i in keep_idx]
+
+    np.fill_diagonal(cm, -1)
+    figsize = 0.75 * len(filtered_labels)
+    fig, ax = plt.subplots(figsize=(figsize, figsize))
+    ConfusionMatrixDisplay(cm, display_labels=filtered_labels).plot(
+        ax=ax, colorbar=False
+    )
     ax.tick_params(axis="x", labelrotation=45)
     fig.tight_layout()
     fig.savefig(figure_path)

@@ -2,16 +2,30 @@
 
 ### develop
 
+* Raise `ValueError` instead of `IndexError` when parsing a sentence that is empty or only whitespace, or that is empty after normalisation (e.g. `($0.20)`, `&nbsp;`).
+
+### 2.11.0
+
 > [!IMPORTANT]
 >
-> NLTK part of speech tagger weights are no longer required. If your application downloads the weights separately (e.g. into a docker container) then that is no longer required.
+> NLTK's part of speech tagger weights are no longer required. If your application downloads the weights separately (e.g. into a docker container) then that is no longer required.
+
+* Replace NLTK's part of speech tagger with a custom tagger trained specifically on recipe ingredient sentences. This part of speech tagger is smaller in size and more accurate, and does not require downloading the model weights separately. See the docs [here](https://ingredient-parser.readthedocs.io/en/latest/explanation/appendix/pos-tags.html) for more details.
 
 * Further optimizations to the `PostProcessor` to improve execution performance.
-* Convert `gm` (grams) to a `pint.Unit` object (@[MaeIsGroovy](https://github.com/MaeIsGroovy))
-* Define custom units for specific can sizes (e.g. No. 1, No. 2 etc) and generic cans (with metric (400 g) and US customary (14.6 fl oz) versions) (@[yashBhosale](https://github.com/yashBhosale))
-* Replace NLTK's part of speech tagger with a custom tagger trained specifically on recipe ingredient sentences. This tagger is smaller in size and more accurate. See the docs [here](https://ingredient-parser.readthedocs.io/en/latest/explanation/appendix/pos-tags.html) for more details.
-* Optimise parser model size on disk by removing redundant information and improving data structure.
-* Raise `ValueError` instead of `IndexError` when parsing a sentence that contains only whitespace, consistent with parsing an empty string.
+
+* Reduce parser model size on disk by removing redundant information and optimizing data structure.
+
+* Bugfixes:
+
+  * Convert `gm` (grams) to a `pint.Unit` object (@[MaeIsGroovy](https://github.com/MaeIsGroovy))
+
+  * Define custom units for specific can sizes (e.g. No. 1, No. 2 etc) and generic cans (with metric (400 g) and US customary (14.6 fl oz) versions) (@[yashBhosale](https://github.com/yashBhosale))
+    * This functionality is controlled with the new `standard_cans` keyword argument for `parse_ingredient`, which is True by default. See the docs [here](https://ingredient-parser.readthedocs.io/en/tutorials/options.html#standard-cans) for more details.
+
+  * Don't attempt to find a foundation foods match for ingredient names that are mixture phrases (e.g. "a mix", "a mixture", "a combination").
+
+  * Improve the long-standing issue of fractions being incorrectly joined to a preceding integer in sentences such as "1 1/2-inch thick slice bread", "2 1/4-ounce packages dried yeast".
 
 ### 2.10.0
 

@@ -39,11 +39,11 @@ logger = logging.getLogger(__name__)
 
 MODEL_HYPERPARAMETERS = {
     "n_iter": 20,
-    "min_feat_updates": 5,
+    "min_feat_updates": 7,
     "min_abs_weight": 0,
     "quantize_bits": 8,
     "make_tag_dict": True,
-    "tag_dict_frequency_threshold": 20,
+    "tag_dict_frequency_threshold": 30,
     "tag_dict_ambiguity_threshold": 1,
 }
 

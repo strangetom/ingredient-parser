@@ -10,4 +10,4 @@ __all__ = [
     "show_model_card",
 ]
 
-__version__ = "2.10.0"
+__version__ = "2.11.0"

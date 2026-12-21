@@ -270,8 +270,8 @@ class CustomTokenizer:
         return Doc(self.vocab, words=list(tokens), spaces=list(spaces))
 
 
-NOUN_TAGS = frozenset({"NN", "NNS", "NNP", "NNPS"})
-SKIP_TAGS = frozenset({"JJ", "JJR", "JJS", "VBN", "RB", "CC", "HYPH", "CD"})
+NOUN_TAGS = frozenset({"NN", "NNS", "NNP", "NNPS", "FW"})
+SKIP_TAGS = frozenset({"JJ", "JJR", "JJS", "VBN", "RB", "CC", "HYPH", "CD", ","})
 FIXABLE = frozenset({"VBN", "VBD"})
 AUX = frozenset(
     {"be", "is", "are", "was", "were", "been", "being", "has", "have", "had"}
@@ -293,12 +293,10 @@ def fix_past_participial_adjectives(
     * 2 cooked red peppers -> "cooked" is an adjective
     * 1 bag frozen peas -> "frozen" is an adjective
 
-    This function changes the tag of a token from VBN or VBD to JJ is
+    This function changes the tag of a token from VBN or VBD to JJ if
     1. The token is in the provided lexicon.
     2. There is a noun to the right of it in the sentence (skipping tags in SKIP_TAGS).
     3. The token is not immediately preceded by a form of "to have" or "to be".
-
-    A
 
     Parameters
     ----------
@@ -337,7 +335,16 @@ def fix_past_participial_adjectives(
             # (after skipping tags in SKIP_TAGS), the skip this too.
             continue
 
-        if tok.lower() in lexicon:
+        tok_after_hyphen = None
+        if "-" in tok:
+            # To avoid having the specify all the possible instances of hyphenated verbs
+            # that need fixing, the lexicon only includes the part after the hyphen e.g.
+            # "-cured", "-flavoured".
+            # If a token is hyphenated, we need to extract the sub-token after the
+            # hyphen to check for membership in the lexicon.
+            tok_after_hyphen = "-" + tok.lower().split("-")[-1]
+
+        if tok.lower() in lexicon or tok_after_hyphen in lexicon:
             tags[i] = "JJ"
         elif log_unknown is not None:
             log_unknown[tok.lower()].append(original_sentence)
@@ -381,6 +388,51 @@ def fix_hyphen_style_tags(tokens: list[str], tags: list[str]) -> list[str]:
             corrected_tags.append("JJ")
         else:
             corrected_tags.append(tag)
+
+    return corrected_tags
+
+
+def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
+    """Fix tags for incorrectly tagged token pairs.
+
+    Parameters
+    ----------
+    tokens : list[str]
+        Ingredient sentence tokens.
+    tags : list[str]
+        Ingredient sentence tags
+
+    Returns
+    -------
+    list[str]
+        Corrected tags for sentence.
+    """
+    fixable = {
+        # e.g. "1 (24 fluid ounce) can evaporated milk", "fluid" is tagged as JJ not NN.
+        ("fluid", "ounce"): ["NN", "NN"],
+        ("fl", "oz"): ["NN", "NN"],
+        # e.g. "1 (24 fluid ounce) can evaporated milk", "can" is tagged as MD not NN.
+        (")", "can"): ["-RBR-", "NN"],
+        # e.g. 2 (15 ounce) cans cut yams, drained (reserve liquid),
+        # "reserve" is tagged as NN instead of VB.
+        ("reserve", "liquid"): ["VB", "NN"],
+    }
+
+    corrected_tags = []
+    idx = 0
+    while idx < len(tokens):
+        if idx == len(tokens) - 1:
+            # Can't have a pair because this is the last token.
+            corrected_tags.append(tags[idx])
+            break
+
+        pair = (tokens[idx], tokens[idx + 1])
+        if pair in fixable:
+            corrected_tags.extend(fixable[pair])
+            idx += 2
+        else:
+            corrected_tags.append(tags[idx])
+            idx += 1
 
     return corrected_tags
 
@@ -460,6 +512,7 @@ if __name__ == "__main__":
                 tokens, tags, pp_verb_lexicon, original_sentence, unknown_pp_verb_log
             )
         tags = fix_hyphen_style_tags(tokens, tags)
+        tags = fix_token_pair_tags(tokens, tags)
 
         training_data.append((original_sentence, tokens, tags, deps))
 

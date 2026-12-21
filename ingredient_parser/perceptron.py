@@ -461,8 +461,6 @@ class PerceptronTagger:
         ----------
         model_path : str, optional
             If provided, load model from given location.
-        autodownload_weights : bool, optional
-            If True, automatically download NLTK's PerceptronTagger weights if missing.
             (the default is True)
         max_cache_size : int, optional
             Sets the maximum cache size when using tag_with_cache().
@@ -630,8 +628,7 @@ class PerceptronTagger:
         """Normalization used in pre-processing.
 
         - All words are lower cased
-        - Groups of digits of length 4 are represented as !YEAR;
-        - Other digits are represented as !DIGITS
+        - Fractions, ranges and floats are replaced with !FRACTION, !RANGE, !NUMBER
 
         Parameters
         ----------
@@ -683,24 +680,43 @@ class PerceptronTagger:
         list[str]
             List of feature names for token at given index.
         """
+        _NORMALISATION_SENTINELS = {"!FRACTION", "!RANGE", "!NUMBER"}
+
         i += len(self.START)
 
-        return [
+        features = [
             "bias",
-            "i suffix " + token[-3:],
-            "i pref1 " + (token[0] if token else ""),
+            "i suffix1 "
+            + (token[-1] if token and token not in _NORMALISATION_SENTINELS else ""),
+            "i suffix2 "
+            + (token[-2:] if token and token not in _NORMALISATION_SENTINELS else ""),
+            "i suffix3 "
+            + (token[-3:] if token and token not in _NORMALISATION_SENTINELS else ""),
+            "i prefix1 "
+            + (token[0] if token and token not in _NORMALISATION_SENTINELS else ""),
+            "i prefix3 "
+            + (token[:3] if token and token not in _NORMALISATION_SENTINELS else ""),
             "i-1 tag " + prev,
             "i-2 tag " + prev2,
             "i tag+i-2 tag " + prev + " " + prev2,
             "i word " + context[i],
             "i-1 tag+i word " + prev + " " + context[i],
             "i-1 word " + context[i - 1],
+            # Bigrams e.g. baking powder, olive oil.
+            "i-1 word+i word " + context[i - 1] + " " + context[i],
             "i-1 suffix " + context[i - 1][-3:],
             "i-2 word " + context[i - 2],
             "i+1 word " + context[i + 1],
             "i+1 suffix " + context[i + 1][-3:],
             "i+2 word " + context[i + 2],
         ]
+
+        if "-" in token:
+            prefix, suffix = token.split("-", 1)
+            features.append("i pre-hyphen " + prefix)
+            features.append("i post-hyphen " + suffix)
+
+        return features
 
     def load(self, path: Path) -> None:
         """Load saved model.
@@ -857,7 +873,7 @@ class PerceptronTagger:
         """Generate dict of unambiguous token and their tags.
 
         This dict only includes tokens that occur more than frequency_threshold times in
-        the training data, and have the given tag at least frequency_threshold of the
+        the training data, and have the given tag at least ambiguity_threshold of the
         time.
 
         Parameters
