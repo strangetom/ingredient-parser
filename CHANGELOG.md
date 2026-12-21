@@ -1,5 +1,9 @@
 # Changelog
 
+### develop
+
+* Raise `ValueError` instead of `IndexError` when parsing a sentence that is empty or only whitespace, or that is empty after normalisation (e.g. `($0.20)`, `&nbsp;`).
+
 ### 2.11.0
 
 > [!IMPORTANT]
