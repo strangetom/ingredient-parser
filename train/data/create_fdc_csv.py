@@ -892,6 +892,7 @@ SKIP_CATEGORES = frozenset(
         "Burritos and tacos",
         "Eggs and omeletsFast Foods",
         "Fried rice and lo/chow mein",
+        "Human milk",
         "Nutritional beverages",
         "Pizza",
         "Protein and nutritional powders",
@@ -901,7 +902,7 @@ SKIP_CATEGORES = frozenset(
 )
 # Set of words in a category to skip because they correspond to FDC entries for complete
 # dishes or whole meals, or baby foods.
-SKIP_CATEGORY_WORDS = frozenset(["baby", "dishes", "formulasandwich"])
+SKIP_CATEGORY_WORDS = frozenset(["baby", "dishes", "formula", "sandwich"])
 
 
 @dataclass
