@@ -18,8 +18,11 @@ class uSIF:
     """Modified implementation of Unsupervised Smooth Inverse Frequency [1]_ weighting
     scheme for calculation of sentence embedding vectors.
 
-    This implementation is modified from the reference to not implement the piecewise
-    common component removal, primarily to avoid introducing a new dependency.
+    This implementation is modified from the reference in the following ways:
+    * It does not implement the piecewise common component removal, primarily to avoid
+      introducing a new dependency.
+    * It scales the vectors by a scale factor derived from the vocabulary rather than
+      each phrase individually.
 
     References
     ----------
@@ -67,9 +70,10 @@ class uSIF:
         # Calculate scale factor, used to normalise vectors. This is because a more
         # typical normalisation ((1.0 / np.linalg.norm(token_vectors, axis=0))) results
         # in only the signs being retained for a phrase comprising a single word (which
-        # is quite often for ingredient names) because the is only one value per column.
-        # Instead, we will normalise with _dim_scale which will retain the fine detail
-        # of the embeddings instead of reducing one word vectors to patterns of signs.
+        # is quite often for ingredient names) because there is only one value per
+        # column. Instead, we will normalise with _dim_scale which will retain the fine
+        # detail of the embeddings instead of reducing one word vectors to patterns of
+        # signs.
         vocab = np.array([embeddings[t] for t in self.token_prob if t in embeddings])
         norms = np.linalg.norm(vocab, axis=0)
         # Avoid divide by zero
@@ -147,7 +151,7 @@ class uSIF:
         consistent-top-result check relies on exact score ties.
 
         Rows with zero norm (every token weighted to 0) are left as zero vectors, giving
-        them a cosine distance of 1 (the worst score) rather than NaN.
+        them a cosine distance of 1 (i.e. no similarity) rather than NaN.
 
         Two arrays are created:
         _unique_unit_vectors: contains the unique embedding vectors for the FDC
