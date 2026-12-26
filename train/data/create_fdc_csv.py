@@ -50,9 +50,6 @@ SKIP_FDC_IDS = frozenset(
         168722,  # Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, choice, cooked, broiled - duplicate of 169543 (Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled)  # noqa: E501
         169548,  # Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, prime, cooked, broiled - duplicate of 169543 (Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled)  # noqa: E501
         168725,  # Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, select, cooked, broiled - duplicate of 169543 (Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled)  # noqa: E501
-        168919,  # Noodles, egg, cooked, enriched, with added salt - duplicate of 169732 (Noodles, egg, enriched, cooked)  # noqa: E501
-        169762,  # Noodles, egg, cooked, unenriched, with added salt - duplicate of 169732 (Noodles, egg, enriched, cooked)  # noqa: E501
-        168926,  # Noodles, egg, unenriched, cooked, without added salt - duplicate of 169732 (Noodles, egg, enriched, cooked)  # noqa: E501
         168735,  # Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, choice, cooked, roasted - duplicate of 169558 (Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted)  # noqa: E501
         168737,  # Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, select, cooked, roasted - duplicate of 169558 (Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted)  # noqa: E501
         168736,  # Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, choice, raw - duplicate of 168734 (Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, raw)  # noqa: E501
