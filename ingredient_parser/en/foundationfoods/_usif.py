@@ -64,6 +64,17 @@ class uSIF:
         self.min_prob: float = min(self.token_prob.values())
         self.a: float = self._calculate_a_factor()
 
+        # Calculate scale factor, used to normalise vectors. This is because a more
+        # typical normalisation ((1.0 / np.linalg.norm(token_vectors, axis=0))) results
+        # in only the signs being retained for a phrase comprising a single word (which
+        # is quite often for ingredient names) because the is only one value per column.
+        # Instead, we will normalise with _dim_scale which will retain the fine detail
+        # of the embeddings instead of reducing one word vectors to patterns of signs.
+        vocab = np.array([embeddings[t] for t in self.token_prob if t in embeddings])
+        norms = np.linalg.norm(vocab, axis=0)
+        # Avoid divide by zero
+        self._dim_scale = 1.0 / np.where(norms > 0, norms, 1.0)
+
         self._build_vector_index(self._embed_fdc_ingredients())
 
     def _estimate_token_probability(
@@ -240,12 +251,12 @@ class uSIF:
         ]
 
         if not tokens_in_vocab:
-            return np.zeros(self.embeddings_dimension) + self.a
+            return np.zeros(self.embeddings_dimension)
         else:
             token_vectors = np.array(
                 [self.embeddings[token] for token, _, _ in tokens_in_vocab]
             )
-            normalised = token_vectors * (1.0 / np.linalg.norm(token_vectors, axis=0))
+            normalised = token_vectors * self._dim_scale
             weighted = np.array(
                 [
                     phrase_weight * self._weight(token, pos_tag) * normalised[i, :]
@@ -259,9 +270,11 @@ class uSIF:
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
+        The score is the cosine distance, where smaller is better.
+
         Parameters
         ----------
-        tokens : list[str]
+        tokens : list[IngredientToken]
             List of tokens.
         top_k : int
             Number of highest ranking matches to return.
@@ -269,7 +282,7 @@ class uSIF:
         Returns
         -------
         list[FDCIngredientMatch]
-            Scored FDC ingredients, sorted by best first.
+            Scored FDC ingredients, sorted by best (smallest) first.
         """
         vec = self._embed(
             [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
