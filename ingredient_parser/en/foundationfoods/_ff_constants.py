@@ -161,6 +161,7 @@ NON_RAW_FOOD_NOUN_STEMS = {
     "mayonnais",
     "milk",
     "oliv",
+    "oil",
     "pasta",
     "pure",  # puree/purée
     "salt",
