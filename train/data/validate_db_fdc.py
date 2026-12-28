@@ -240,7 +240,7 @@ class TrainingDataValidator:
         print(f"{len(sentence_uids)} sentences could have FDC IDs mapped to names.")
         print(
             tabulate(
-                sorted(table, key=lambda row: row[1]),
+                sorted(table, key=lambda row: row[0]),
                 headers=["Sentence ID", "Name", "Suggested FDC ID"],
                 tablefmt="fancy_grid",
                 maxcolwidths=[None, 80, 80],
