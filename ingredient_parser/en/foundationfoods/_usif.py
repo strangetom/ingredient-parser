@@ -275,7 +275,7 @@ class uSIF:
             return np.mean(weighted, axis=0)
 
     def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int
+        self, tokens: list[IngredientToken], top_k: int, fdc_ids: set[int] | None = None
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
@@ -292,6 +292,9 @@ class uSIF:
             List of tokens.
         top_k : int
             Number of highest ranking matches to return.
+        fdc_ids : set[int] | None, optional
+            Optional list of FDC IDs to limit the ranking to.
+            If not provided, all FDC ingredients are ranked.
 
         Returns
         -------
@@ -319,15 +322,26 @@ class uSIF:
         # Expand score array so that there is a score for each FDC ingredient.
         scores = unique_scores[self._row_to_unique]
 
+        # If fdc_ids is provided, create a mask for the excluded FDC ingredients and use
+        # that to force their scores to +inf.
+        if fdc_ids is not None:
+            excluded = np.array(
+                [fdc.fdc_id not in fdc_ids for fdc in self.fdc_ingredients]
+            )
+            scores[excluded] = np.inf
+
         # To avoid sorting the scores for every FDC ingredient, find the score of the
         # match at the top_kth position, then only sort scores less than or equal to
         # that. Because there are 11,000+ FDC ingredients, the effect of this
         # optimisation is quite substantial.
         order = top_k_indices(scores, top_k, bigger_is_better=False)
 
+        # If fdc_ids is provided, only return FDC ingredients with an fdc_id in that
+        # set.
         sorted_candidates = [
             FDCIngredientMatch(fdc=self.fdc_ingredients[idx], score=float(scores[idx]))
             for idx in order
+            if (fdc_ids is None or self.fdc_ingredients[idx].fdc_id in fdc_ids)
         ]
         return sorted_candidates
 

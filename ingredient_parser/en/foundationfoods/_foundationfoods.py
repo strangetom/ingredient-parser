@@ -22,6 +22,7 @@ from ._ff_constants import (
 from ._ff_dataclasses import IngredientToken
 from ._ff_utils import (
     is_mixture_phrase,
+    load_fdc_ingredients,
     prepare_tokens,
     strip_ambiguous_leading_adjectives,
 )
@@ -108,7 +109,6 @@ def match_foundation_foods(
         logger.debug("Prepared tokens: %s.", prepared_tokens)
 
     prepared_token_tokens = tuple([t.token for t in prepared_tokens])
-
     if prepared_token_tokens in FOUNDATION_FOOD_OVERRIDES:
         logger.debug("Returning FDC ingredient from override list.")
         match = FOUNDATION_FOOD_OVERRIDES[prepared_token_tokens]
@@ -125,6 +125,11 @@ def match_foundation_foods(
             "Skipping semantic rankers (uSIF, Fuzzy) because ingredient name "
             "does not contain any tokens present in the embeddings model."
         )
+        filtered_fdc_ingredients = None
+    else:
+        # Since there are tokens in the embeddings, use uSIF to filter the FDC
+        # ingredients to likely candidates.
+        filtered_fdc_ingredients = filter_fdc_ingredients(prepared_tokens)
 
     # Bias the results towards selecting the raw version of a FDC ingredient, but
     # only if the ingredient name tokens don't already include a verb or noun that
@@ -138,7 +143,7 @@ def match_foundation_foods(
         normalised_embeddings_tokens.append(IngredientToken("raw", "JJ"))
 
     bm25 = get_bm25_ranker()
-    bm25_matches = bm25.rank_matches(prepared_tokens, TOP_K)
+    bm25_matches = bm25.rank_matches(prepared_tokens, TOP_K, filtered_fdc_ingredients)
 
     if not has_token_in_embeddings:
         if not bm25_matches:
@@ -156,7 +161,9 @@ def match_foundation_foods(
         )
 
     u = get_usif_ranker()
-    usif_matches = u.rank_matches(normalised_embeddings_tokens, TOP_K)
+    usif_matches = u.rank_matches(
+        normalised_embeddings_tokens, TOP_K, filtered_fdc_ingredients
+    )
 
     # Check if both BM25 and uSIF agree on the top result. If they do, return that and
     # avoid any further processing.
@@ -242,6 +249,39 @@ def match_foundation_foods(
         data_type=best_match.fdc.data_type,
         name_index=name_idx,
     )
+
+
+def filter_fdc_ingredients(tokens: list[IngredientToken]) -> set[int]:
+    """Filter FDC ingredients to those in similar cluster to input tokens.
+
+    This needs to be made more specific to account for the difference in similarities
+    between clusters.
+
+    Parameters
+    ----------
+    tokens : list[IngredientToken]
+        Ingredient name tokens.
+
+    Returns
+    -------
+    set[int]
+        Set of FDC IDs.
+    """
+    usif = get_usif_ranker()
+    clusters = usif.cluster_similarity(tokens)
+    # For now, take top 5 clusters always
+    permitted_clusters = {cluster for cluster, _ in clusters[:5]}
+    logger.debug(
+        "Similar clusters: %s",
+        [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
+    )
+
+    fdc_ids = set()
+    for fdc in load_fdc_ingredients():
+        if fdc.cluster in permitted_clusters:
+            fdc_ids.add(fdc.fdc_id)
+
+    return fdc_ids
 
 
 def consistent_top_result(

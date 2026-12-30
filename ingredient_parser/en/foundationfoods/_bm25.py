@@ -116,7 +116,7 @@ class BM25:
             self.postings[token] = (indices, contribution)
 
     def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int
+        self, tokens: list[IngredientToken], top_k: int, fdc_ids: set[int] | None = None
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
@@ -126,6 +126,9 @@ class BM25:
             List of tokens.
         top_k : int
             Number of highest ranking matches to return.
+        fdc_ids : set[int] | None, optional
+            Optional list of FDC IDs to limit the ranking to.
+            If not provided, all FDC ingredients are ranked.
 
         Returns
         -------
@@ -149,8 +152,15 @@ class BM25:
             if token.pos_tag.startswith("N"):
                 shares_noun[indices] = True
 
-        # Candidates are the FDC ingredients that share a noun with input tokens.
-        candidates = np.flatnonzero(shares_noun)
+        # Candidates are the FDC ingredients that share a noun with input tokens and
+        # have an fdc_id in the allowed set (if a set is provided).
+        if fdc_ids is None:
+            candidates = np.flatnonzero(shares_noun)
+        else:
+            permitted = np.array([fdc.fdc_id in fdc_ids for fdc in self.corpus])
+            permitted_candidates = np.logical_and(shares_noun, permitted)
+            candidates = np.flatnonzero(permitted_candidates)
+
         if candidates.size == 0:
             logger.debug(
                 "BM25 ranker found no FDC entries that had a noun "
