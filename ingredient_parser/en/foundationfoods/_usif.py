@@ -281,6 +281,11 @@ class uSIF:
 
         The score is the cosine distance, where smaller is better.
 
+        .. important::
+
+            This function assumes that prepare_tokens has already been called on the
+            input tokens.
+
         Parameters
         ----------
         tokens : list[IngredientToken]
@@ -292,10 +297,18 @@ class uSIF:
         -------
         list[FDCIngredientMatch]
             Scored FDC ingredients, sorted by best (smallest) first.
+
+        Raises
+        ------
+        ValueError
+            Raised the vector for input comprises zeros.
+            i.e. none of the tokens are in the embeddings.
         """
         vec = self._embed(
             [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
         )
+        if not np.any(vec):
+            raise ValueError(f"No tokens in embeddings for {tokens}.")
         norm = np.linalg.norm(vec)
 
         if norm > 0:
@@ -328,6 +341,11 @@ class uSIF:
         each cluster to the vector for the input tokens. Similarity is determined using
         cosine similarity.
 
+        .. important::
+
+            This function assumes that prepare_tokens has already been called on the
+            input tokens.
+
         Parameters
         ----------
         tokens : list[IngredientToken]
@@ -338,10 +356,18 @@ class uSIF:
         list[tuple[str, float]]
             List of (cluster name, cosine similarity) pairs, ordered by most similar
             first.
+
+        Raises
+        ------
+        ValueError
+            Raised the vector for input comprises zeros.
+            i.e. none of the tokens are in the embeddings.
         """
         vec = self._embed(
             [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
         )
+        if not np.any(vec):
+            raise ValueError(f"No tokens in embeddings for {tokens}.")
         norm = vec / np.linalg.norm(vec)
 
         # Calculate the cosine similarity between the vector for the input tokens
