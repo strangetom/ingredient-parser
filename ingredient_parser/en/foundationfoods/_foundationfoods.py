@@ -150,7 +150,7 @@ def match_foundation_foods(
             text=best_match.fdc.description,
             confidence=1.0,
             fdc_id=best_match.fdc.fdc_id,
-            category=best_match.fdc.category,
+            category=best_match.fdc.fdc_category,
             data_type=best_match.fdc.data_type,
             name_index=name_idx,
         )
@@ -168,7 +168,7 @@ def match_foundation_foods(
             text=fdc.description,
             confidence=1.0,
             fdc_id=fdc.fdc_id,
-            category=fdc.category,
+            category=fdc.fdc_category,
             data_type=fdc.data_type,
             name_index=name_idx,
         )
@@ -238,7 +238,7 @@ def match_foundation_foods(
         text=best_match.fdc.description,
         confidence=best_match.score,  # Note: already rounded by fuse_results
         fdc_id=best_match.fdc.fdc_id,
-        category=best_match.fdc.category,
+        category=best_match.fdc.fdc_category,
         data_type=best_match.fdc.data_type,
         name_index=name_idx,
     )

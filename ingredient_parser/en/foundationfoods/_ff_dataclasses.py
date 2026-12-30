@@ -16,7 +16,8 @@ class FDCIngredient:
     fdc_id: int
     data_type: str
     description: str
-    category: str
+    fdc_category: str
+    cluster: str
     tokens: list[str]
     pos_tags: list[str]
     embedding_tokens: list[str]
