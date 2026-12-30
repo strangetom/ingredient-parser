@@ -81,6 +81,11 @@ class uSIF:
 
         self._build_vector_index(self._embed_fdc_ingredients())
 
+        # Generate a dict that maps cluster name to indices of self.fdc_ingredients.
+        self.cluster_to_index = defaultdict(list)
+        for idx, fdc in enumerate(self.fdc_ingredients):
+            self.cluster_to_index[fdc.cluster].append(idx)
+
     def _estimate_token_probability(
         self, fdc_ingredients: list[FDCIngredient]
     ) -> dict[str, float]:
@@ -312,6 +317,51 @@ class uSIF:
             for idx in order
         ]
         return sorted_candidates
+
+    def cluster_similarity(
+        self, tokens: list[IngredientToken]
+    ) -> list[tuple[str, float]]:
+        """Calculate the cosine similarity scores for the input ingredient name to each
+        FDC ingredient cluster.
+
+        The score is determined by the mean of the 4 most similar FDC ingredients in
+        each cluster to the vector for the input tokens. Similarity is determined using
+        cosine similarity.
+
+        Parameters
+        ----------
+        tokens : list[IngredientToken]
+            List of tokens.
+
+        Returns
+        -------
+        list[tuple[str, float]]
+            List of (cluster name, cosine similarity) pairs, ordered by most similar
+            first.
+        """
+        vec = self._embed(
+            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
+        )
+        norm = vec / np.linalg.norm(vec)
+
+        # Calculate the cosine similarity between the vector for the input tokens
+        # and every FDC ingredient.
+        similarities = (self._unique_unit_vectors @ norm)[self._row_to_unique]
+
+        # Take the top 4 cosine similarity scores for FDC ingredients in each cluster
+        # and average them.
+        scores = {
+            cluster: np.sort(similarities[indices])[-4:].mean()
+            for cluster, indices in self.cluster_to_index.items()
+        }
+
+        # Return (cluster, score) tuples in best first order.
+        return [
+            (cluster, float(score))
+            for cluster, score in sorted(
+                scores.items(), key=lambda item: item[1], reverse=True
+            )
+        ]
 
 
 @lru_cache
