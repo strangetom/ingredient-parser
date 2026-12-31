@@ -4,6 +4,7 @@
 import logging
 from dataclasses import dataclass
 from math import fsum, sqrt
+from statistics import stdev
 from typing import Literal
 
 from ingredient_parser.en._loaders import load_embeddings_model
@@ -129,7 +130,10 @@ def match_foundation_foods(
     else:
         # Since there are tokens in the embeddings, use uSIF to filter the FDC
         # ingredients to likely candidates.
-        filtered_fdc_ingredients = filter_fdc_ingredients(prepared_tokens)
+        clusters = determine_fdc_clusters(prepared_tokens)
+        filtered_fdc_ingredients = {
+            fdc.fdc_id for fdc in load_fdc_ingredients() if fdc.cluster in clusters
+        }
 
     # Bias the results towards selecting the raw version of a FDC ingredient, but
     # only if the ingredient name tokens don't already include a verb or noun that
@@ -215,6 +219,7 @@ def match_foundation_foods(
     # select the first because fused_matches are already sorted in order of preferred
     # dataset.
     top_pc_diff = percent_difference(fused_matches[0].score, fused_matches[1].score)
+
     if best_match.score < 0.95 and 0 < top_pc_diff <= TOP_PC_DIFF_THRESHOLD:
         logger.debug("No FDC ingredients found with good enough match.")
         return None
@@ -251,8 +256,11 @@ def match_foundation_foods(
     )
 
 
-def filter_fdc_ingredients(tokens: list[IngredientToken]) -> set[int]:
-    """Filter FDC ingredients to those in similar cluster to input tokens.
+def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
+    """Determine clusters to constrain the FDC matches to.
+
+    The selected clusters are those most similar to the input tokens. The number of
+    selected clusters depends on the similarity
 
     This needs to be made more specific to account for the difference in similarities
     between clusters.
@@ -264,24 +272,37 @@ def filter_fdc_ingredients(tokens: list[IngredientToken]) -> set[int]:
 
     Returns
     -------
-    set[int]
-        Set of FDC IDs.
+    set[str]
+        Set of clusters to constraint FDC ingredient matches to.
     """
     usif = get_usif_ranker()
     clusters = usif.cluster_similarity(tokens)
-    # For now, take top 5 clusters always
-    permitted_clusters = {cluster for cluster, _ in clusters[:5]}
+
+    # If the relative difference between the first and second cluster is > 10% the top
+    # cluster only
+    relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
+    if relative_diff > 0.1:
+        logger.debug(
+            "Similar clusters: %s",
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:1]],
+        )
+        return {cluster for cluster, _ in clusters[:1]}
+
+    # If the standard deviation of the top 5 clusters is greater than 0.03, return top
+    # 2 clusters, otherwise return top 5 clusters.
+    std = stdev([score for _, score in clusters[:5]])
+    if std > 0.03:
+        logger.debug(
+            "Similar clusters: %s",
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:2]],
+        )
+        return {cluster for cluster, _ in clusters[:2]}
+
     logger.debug(
         "Similar clusters: %s",
         [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
     )
-
-    fdc_ids = set()
-    for fdc in load_fdc_ingredients():
-        if fdc.cluster in permitted_clusters:
-            fdc_ids.add(fdc.fdc_id)
-
-    return fdc_ids
+    return {cluster for cluster, _ in clusters[:5]}
 
 
 def consistent_top_result(
