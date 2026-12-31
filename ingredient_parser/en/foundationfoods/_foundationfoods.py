@@ -17,8 +17,8 @@ from ...dataclasses import FoundationFood
 from ._bm25 import get_bm25_ranker
 from ._ff_constants import (
     FOUNDATION_FOOD_OVERRIDES,
-    NON_RAW_FOOD_NOUN_STEMS,
     NON_RAW_FOOD_VERB_STEMS,
+    RAW_FOOD_CONTAINING_CLUSTERS,
 )
 from ._ff_dataclasses import IngredientToken
 from ._ff_utils import (
@@ -126,6 +126,7 @@ def match_foundation_foods(
             "Skipping semantic rankers (uSIF, Fuzzy) because ingredient name "
             "does not contain any tokens present in the embeddings model."
         )
+        clusters = set()
         filtered_fdc_ingredients = None
     else:
         # Since there are tokens in the embeddings, use uSIF to filter the FDC
@@ -139,8 +140,8 @@ def match_foundation_foods(
     # only if the ingredient name tokens don't already include a verb or noun that
     # indicates the food is not raw (e.g. cooked)
     if (
-        len(set(prepared_token_tokens) & NON_RAW_FOOD_VERB_STEMS) == 0
-        and len(set(prepared_token_tokens) & NON_RAW_FOOD_NOUN_STEMS) == 0
+        len(clusters & RAW_FOOD_CONTAINING_CLUSTERS) > 0
+        and len(set(prepared_token_tokens) & NON_RAW_FOOD_VERB_STEMS) == 0
     ):
         logger.debug("Biasing tokens towards raw FDC ingredients.")
         prepared_tokens.append(IngredientToken("raw", "JJ"))
@@ -283,7 +284,7 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
     relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
     if relative_diff > 0.1:
         logger.debug(
-            "Similar clusters: %s",
+            "FDC ingredient search constrained to clusters: %s",
             [f"{cluster} ({score:.4f})" for cluster, score in clusters[:1]],
         )
         return {cluster for cluster, _ in clusters[:1]}
@@ -293,13 +294,13 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
     std = stdev([score for _, score in clusters[:5]])
     if std > 0.03:
         logger.debug(
-            "Similar clusters: %s",
+            "FDC ingredient search constrained to clusters: %s",
             [f"{cluster} ({score:.4f})" for cluster, score in clusters[:2]],
         )
         return {cluster for cluster, _ in clusters[:2]}
 
     logger.debug(
-        "Similar clusters: %s",
+        "FDC ingredient search constrained to clusters: %s",
         [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
     )
     return {cluster for cluster, _ in clusters[:5]}
