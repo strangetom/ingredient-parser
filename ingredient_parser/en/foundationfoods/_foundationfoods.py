@@ -279,31 +279,28 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
     usif = get_usif_ranker()
     clusters = usif.cluster_similarity(tokens)
 
-    # If the relative difference between the first and second cluster is > 10% the top
-    # cluster only
+    # If the relative difference between the first and second cluster is > 10%, then
+    # we are quite confident in the top cluster, but return top 3.
     relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
     if relative_diff > 0.1:
         logger.debug(
             "FDC ingredient search constrained to clusters: %s",
-            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:1]],
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:3]],
         )
-        return {cluster for cluster, _ in clusters[:1]}
+        return {cluster for cluster, _ in clusters[:3]}
 
     # If the standard deviation of the top 5 clusters is greater than 0.03, return top
-    # 2 clusters, otherwise return top 5 clusters.
-    std = stdev([score for _, score in clusters[:5]])
+    # 5 clusters, otherwise return all clusters.
+    std = stdev([score for _, score in clusters[:10]])
     if std > 0.03:
         logger.debug(
             "FDC ingredient search constrained to clusters: %s",
-            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:2]],
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
         )
-        return {cluster for cluster, _ in clusters[:2]}
+        return {cluster for cluster, _ in clusters[:5]}
 
-    logger.debug(
-        "FDC ingredient search constrained to clusters: %s",
-        [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
-    )
-    return {cluster for cluster, _ in clusters[:5]}
+    logger.debug("FDC ingredient search is constrained")
+    return {cluster for cluster, _ in clusters}
 
 
 def consistent_top_result(
