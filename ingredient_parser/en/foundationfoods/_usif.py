@@ -423,16 +423,17 @@ class uSIF:
         # and average them.
         scores = {}
         for cluster, indices in self._cluster_slices.items():
-            cluster_similarities = similarities[indices]
-            if cluster_similarities.size <= top_k:
-                scores[cluster] = (
-                    float(cluster_similarities.sum()) / cluster_similarities.size
-                )
-            else:
-                # Use np.partition to get the top_k similarities. This is faster than
-                # sorting the entire cluster_similarities array.
-                top = np.partition(cluster_similarities, -top_k)[-top_k:]
-                scores[cluster] = float(top.sum()) / top.size
+            top = similarities[indices]
+            if top.size > top_k:
+                # Get top_k largest values.
+                # .partition rearranges the array to the kth element is in the position
+                # it would be in the sorted array with everything smaller before it and
+                # everything larger after it (but unordered).
+                # We can then grab the last top_k values to get the top_k largest.
+                # This is much faster than sorting the entire array.
+                top.partition(top.size - top_k)
+                top = top[-top_k:]
+            scores[cluster] = float(top.sum()) / top.size
 
         # Return (cluster, score) tuples in best first order.
         return [
