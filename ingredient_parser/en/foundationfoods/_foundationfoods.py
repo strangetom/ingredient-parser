@@ -23,7 +23,6 @@ from ._ff_constants import (
 from ._ff_dataclasses import IngredientToken
 from ._ff_utils import (
     is_mixture_phrase,
-    load_fdc_ingredients,
     prepare_tokens,
     strip_ambiguous_leading_adjectives,
 )
@@ -131,10 +130,9 @@ def match_foundation_foods(
     else:
         # Since there are tokens in the embeddings, use uSIF to filter the FDC
         # ingredients to likely candidates.
-        clusters = determine_fdc_clusters(prepared_tokens)
-        filtered_fdc_ingredients = {
-            fdc.fdc_id for fdc in load_fdc_ingredients() if fdc.cluster in clusters
-        }
+        clusters, filtered_fdc_ingredients = filter_fdc_ingredients(prepared_tokens)
+        if filtered_fdc_ingredients:
+            logger.debug("Searching %d FDC ingredients", len(filtered_fdc_ingredients))
 
     # Bias the results towards selecting the raw version of a FDC ingredient, but
     # only if the ingredient name tokens don't already include a verb or noun that
@@ -257,14 +255,13 @@ def match_foundation_foods(
     )
 
 
-def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
-    """Determine clusters to constrain the FDC matches to.
+def filter_fdc_ingredients(
+    tokens: list[IngredientToken],
+) -> tuple[set[str], set[int] | None]:
+    """Filter FDC ingredients to those belonging to similar clusters.
 
     The selected clusters are those most similar to the input tokens. The number of
     selected clusters depends on the similarity
-
-    This needs to be made more specific to account for the difference in similarities
-    between clusters.
 
     Parameters
     ----------
@@ -273,8 +270,11 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
 
     Returns
     -------
-    set[str]
-        Set of clusters to constraint FDC ingredient matches to.
+    tuple[set[str] | None, set[int]]
+        Set of clusters FDC ingredients have been constrained to.
+        If unconstrained this set if empty.
+        Set of FDC IDs for FDC ingredients in belonging to clusters, or None if
+        unconstrained.
     """
     usif = get_usif_ranker()
     clusters = usif.cluster_similarity(tokens)
@@ -285,9 +285,10 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
     if relative_diff > 0.1:
         logger.debug(
             "FDC ingredient search constrained to clusters: %s",
-            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:3]],
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:2]],
         )
-        return {cluster for cluster, _ in clusters[:3]}
+        selected_clusters = {cluster for cluster, _ in clusters[:2]}
+        return selected_clusters, usif.get_fdc_ids_for_clusters(selected_clusters)
 
     # If the standard deviation of the top 5 clusters is greater than 0.03, return top
     # 5 clusters, otherwise return all clusters.
@@ -297,10 +298,11 @@ def determine_fdc_clusters(tokens: list[IngredientToken]) -> set[str]:
             "FDC ingredient search constrained to clusters: %s",
             [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
         )
-        return {cluster for cluster, _ in clusters[:5]}
+        selected_clusters = {cluster for cluster, _ in clusters[:5]}
+        return selected_clusters, usif.get_fdc_ids_for_clusters(selected_clusters)
 
-    logger.debug("FDC ingredient search is constrained")
-    return {cluster for cluster, _ in clusters}
+    logger.debug("FDC ingredient search is constrained.")
+    return set(), None
 
 
 def consistent_top_result(

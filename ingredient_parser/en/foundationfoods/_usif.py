@@ -82,9 +82,17 @@ class uSIF:
         self._build_vector_index(self._embed_fdc_ingredients())
 
         # Generate a dict that maps cluster name to indices of self.fdc_ingredients.
-        self.cluster_to_index = defaultdict(list)
+        self._cluster_to_index = defaultdict(list)
         for idx, fdc in enumerate(self.fdc_ingredients):
-            self.cluster_to_index[fdc.cluster].append(idx)
+            self._cluster_to_index[fdc.cluster].append(idx)
+        self._cluster_slices = {
+            cluster: np.asarray(indices, dtype=np.intp)
+            for cluster, indices in self._cluster_to_index.items()
+        }
+        self._cluster_to_fdc_ids = {
+            cluster: frozenset([self.fdc_ingredients[idx].fdc_id for idx in indices])
+            for cluster, indices in self._cluster_to_index.items()
+        }
 
     def _estimate_token_probability(
         self, fdc_ingredients: list[FDCIngredient]
@@ -346,12 +354,12 @@ class uSIF:
         return sorted_candidates
 
     def cluster_similarity(
-        self, tokens: list[IngredientToken]
+        self, tokens: list[IngredientToken], top_k: int = 4
     ) -> list[tuple[str, float]]:
         """Calculate the cosine similarity scores for the input ingredient name to each
         FDC ingredient cluster.
 
-        The score is determined by the mean of the 4 most similar FDC ingredients in
+        The score is determined by the mean of the top_k most similar FDC ingredients in
         each cluster to the vector for the input tokens. Similarity is determined using
         cosine similarity.
 
@@ -364,6 +372,9 @@ class uSIF:
         ----------
         tokens : list[IngredientToken]
             List of tokens.
+        top_k : int
+            Number of most similar FDC ingredients to calculate the cluster similarity
+            from.
 
         Returns
         -------
@@ -390,10 +401,16 @@ class uSIF:
 
         # Take the top 4 cosine similarity scores for FDC ingredients in each cluster
         # and average them.
-        scores = {
-            cluster: np.sort(similarities[indices])[-4:].mean()
-            for cluster, indices in self.cluster_to_index.items()
-        }
+        scores = {}
+        for cluster, indices in self._cluster_slices.items():
+            cluster_similarities = similarities[indices]
+            if cluster_similarities.size <= top_k:
+                scores[cluster] = cluster_similarities.mean()
+            else:
+                # Use np.partition to get the top_k similarities. This is faster than
+                # sorting the entire cluster_similarities array.
+                top = np.partition(cluster_similarities, -top_k)[-top_k:]
+                scores[cluster] = top.mean()
 
         # Return (cluster, score) tuples in best first order.
         return [
@@ -402,6 +419,24 @@ class uSIF:
                 scores.items(), key=lambda item: item[1], reverse=True
             )
         ]
+
+    def get_fdc_ids_for_clusters(self, clusters: set[str]) -> set[int]:
+        """Return set of FDC IDs for FDC ingredient belonging to input clusters.
+
+        Returns an empty set if no FDC ingredients belong to the any of the input
+        clusters.
+
+        Parameters
+        ----------
+        clusters : set[str]
+            Set of cluster names to return FDC IDs for.
+
+        Returns
+        -------
+        set[int]
+            Set of FDC IDs belonging to input clusters.
+        """
+        return set().union(*(self._cluster_to_fdc_ids[c] for c in clusters))
 
 
 @lru_cache
