@@ -286,7 +286,10 @@ class uSIF:
             return np.mean(weighted, axis=0)
 
     def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int, fdc_ids: set[int] | None = None
+        self,
+        tokens: list[IngredientToken],
+        top_k: int,
+        constrained_fdc_indices: np.ndarray | None = None,
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
@@ -303,8 +306,8 @@ class uSIF:
             List of tokens.
         top_k : int
             Number of highest ranking matches to return.
-        fdc_ids : set[int] | None, optional
-            Optional list of FDC IDs to limit the ranking to.
+        constrained_fdc_indices : np.ndarray | None, optional
+            Array of indices of FDC ingredients to constrain ranking to.
             If not provided, all FDC ingredients are ranked.
 
         Returns
@@ -332,23 +335,10 @@ class uSIF:
 
         # If fdc_ids is provided, create a mask for the excluded FDC ingredients and use
         # that to force their scores to +inf.
-        if fdc_ids is not None:
-            # Create array of indices for FDC ingredients corresponding to input
-            # fdc_ids.
-            candidate_indices = np.fromiter(
-                (
-                    self._fdc_id_to_index[fdc_id]
-                    for fdc_id in fdc_ids
-                    if fdc_id in self._fdc_id_to_index
-                ),
-                dtype=np.intp,
-            )
-            # Sort to ensure indices are in the same order as self.fdc_ingredients,
-            # because the input fdc_ids is a set.
-            candidate_indices.sort()
-            # Expand score array so that there is a score for each *filtered* FDC
+        if constrained_fdc_indices is not None:
+            # Expand score array so that there is a score for each permitted FDC
             # ingredient.
-            scores = unique_scores[self._row_to_unique[candidate_indices]]
+            scores = unique_scores[self._row_to_unique[constrained_fdc_indices]]
             # To avoid sorting the scores for every FDC ingredient, find the score of
             # the match at the top_kth position, then only sort scores less than or
             # equal to that. Because there are 11,000+ FDC ingredients, the effect of
@@ -357,7 +347,7 @@ class uSIF:
 
             sorted_candidates = [
                 FDCIngredientMatch(
-                    fdc=self.fdc_ingredients[candidate_indices[idx]],
+                    fdc=self.fdc_ingredients[constrained_fdc_indices[idx]],
                     score=float(scores[idx]),
                 )
                 for idx in order
@@ -448,11 +438,12 @@ class uSIF:
             )
         ]
 
-    def get_fdc_ids_for_clusters(self, clusters: set[str]) -> set[int]:
-        """Return set of FDC IDs for FDC ingredient belonging to input clusters.
+    def get_indices_for_clusters(self, clusters: set[str]) -> np.ndarray:
+        """Return indices for FDC ingredient belonging to input clusters.
 
-        Returns an empty set if no FDC ingredients belong to the any of the input
-        clusters.
+        We return indices here (rather than FDC IDs) because each ranking technique
+        uses slicing to select only the ingredients that belonging to the clusters.
+        Therefore we can do this process once here.
 
         Parameters
         ----------
@@ -461,10 +452,10 @@ class uSIF:
 
         Returns
         -------
-        set[int]
-            Set of FDC IDs belonging to input clusters.
+        np.ndarray
+            Array of indices for FDC ingredients belonging to input clusters.
         """
-        return set().union(*(self._cluster_to_fdc_ids[c] for c in clusters))
+        return np.sort(np.concatenate([self._cluster_slices[c] for c in clusters]))
 
 
 @lru_cache

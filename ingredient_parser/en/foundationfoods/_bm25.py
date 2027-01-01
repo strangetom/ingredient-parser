@@ -115,7 +115,10 @@ class BM25:
             self.postings[token] = (indices, contribution)
 
     def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int, fdc_ids: set[int] | None = None
+        self,
+        tokens: list[IngredientToken],
+        top_k: int,
+        constrained_fdc_indices: np.ndarray | None = None,
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
@@ -125,8 +128,8 @@ class BM25:
             List of tokens.
         top_k : int
             Number of highest ranking matches to return.
-        fdc_ids : set[int] | None, optional
-            Optional list of FDC IDs to limit the ranking to.
+        constrained_fdc_indices : np.ndarray | None, optional
+            Array of indices of FDC ingredients to constrain ranking to.
             If not provided, all FDC ingredients are ranked.
 
         Returns
@@ -153,20 +156,11 @@ class BM25:
 
         # Candidates are the FDC ingredients that share a noun with input tokens and
         # have an fdc_id in the allowed set (if a set is provided).
-        if fdc_ids is None:
+        if constrained_fdc_indices is None:
             candidates = np.flatnonzero(shares_noun)
         else:
-            candidate_indices = np.fromiter(
-                (
-                    self._fdc_id_to_index[fdc_id]
-                    for fdc_id in fdc_ids
-                    if fdc_id in self._fdc_id_to_index
-                ),
-                dtype=np.intp,
-            )
-            candidate_indices.sort()
-            candidates = candidate_indices[
-                np.flatnonzero(shares_noun[candidate_indices])
+            candidates = constrained_fdc_indices[
+                np.flatnonzero(shares_noun[constrained_fdc_indices])
             ]
 
         if candidates.size == 0:
