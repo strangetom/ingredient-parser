@@ -381,7 +381,10 @@ class uSIF:
         return sorted_candidates
 
     def cluster_similarity(
-        self, tokens: tuple[IngredientToken, ...], top_k: int = 4
+        self,
+        tokens: tuple[IngredientToken, ...],
+        top_k: int = 4,
+        nouns_only: bool = False,
     ) -> list[tuple[str, float]]:
         """Calculate the cosine similarity scores for the input ingredient name to each
         FDC ingredient cluster.
@@ -415,6 +418,13 @@ class uSIF:
             Raised the vector for input comprises zeros.
             i.e. none of the tokens are in the embeddings.
         """
+        if nouns_only and any(t.pos_tag.startswith("N") for t in tokens):
+            # We should only do this if there is a noun. If there isn't a noun, fallback
+            # to using all provided tokens.
+            # We need to be only passed tokens that are in the embeddings - raise
+            # exception if none of the nouns are in the embeddings.
+            tokens = tuple(t for t in tokens if t.pos_tag.startswith("N"))
+
         # Calculate the cosine similarity between the vector for the input tokens
         # and every FDC ingredient.
         similarities = self._query_similarities(tokens)[self._row_to_unique]

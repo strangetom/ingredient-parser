@@ -133,10 +133,12 @@ def match_foundation_foods(
     else:
         # Since there are tokens in the embeddings, use uSIF to filter the FDC
         # ingredients to likely candidates.
-        clusters, filtered_fdc_ingredient_idxs = filter_fdc_ingredients(prepared_tokens)
+        clusters, filtered_fdc_ingredient_idxs = filter_fdc_ingredients(
+            normalised_embeddings_tokens
+        )
         if filtered_fdc_ingredient_idxs is not None:
             logger.debug(
-                "Searching %d FDC ingredients", filtered_fdc_ingredient_idxs.size
+                "Searching %d FDC ingredients.", filtered_fdc_ingredient_idxs.size
             )
 
     # Bias the results towards selecting the raw version of a FDC ingredient, but
@@ -305,18 +307,27 @@ def filter_fdc_ingredients(
     clusters = usif.cluster_similarity(tokens, nouns_only=True)
 
     # If the relative difference between the first and second cluster is > 10%, then
-    # we are quite confident in the top cluster, but return top 2.
+    # we are confident in the top cluster.
     relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
     if relative_diff > 0.1:
+        if relative_diff > 0.15:
+            # >15% is very confident, so just keep top.
+            selected = clusters[:1]
+        else:
+            # >10% is quite confident, so keep top 2.
+            selected = clusters[:2]
+
         logger.debug(
             "FDC ingredient search constrained to clusters: %s",
-            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:2]],
+            [f"{cluster} ({score:.4f})" for cluster, score in selected],
         )
-        selected_clusters = {cluster for cluster, _ in clusters[:2]}
+        selected_clusters = {cluster for cluster, _ in selected}
         return selected_clusters, usif.get_indices_for_clusters(selected_clusters)
 
-    # If the standard deviation of the top 10 clusters is greater than 0.03, return top
-    # 5 clusters, otherwise return all clusters.
+    # If the standard deviation of the top 10 clusters is greater than 0.03, this
+    # indicates there is a reasonable variation, so return top 5 clusters.
+    # Otherwise, the standard deviation indicates that the similarities are all too
+    # close, so do not constrain the search.
     std = stdev([score for _, score in clusters[:10]])
     if std > 0.03:
         logger.debug(
