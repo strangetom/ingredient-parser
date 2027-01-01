@@ -61,9 +61,6 @@ class uSIF:
         self.embeddings_dimension: int = embeddings.dimension
 
         self.fdc_ingredients: list[FDCIngredient] = fdc_ingredients
-        self._fdc_id_to_index = {
-            fdc.fdc_id: i for i, fdc in enumerate(self.fdc_ingredients)
-        }
         self.token_prob: dict[str, float] = self._estimate_token_probability(
             self.fdc_ingredients
         )
@@ -90,10 +87,6 @@ class uSIF:
             self._cluster_to_index[fdc.cluster].append(idx)
         self._cluster_slices = {
             cluster: np.asarray(indices, dtype=np.intp)
-            for cluster, indices in self._cluster_to_index.items()
-        }
-        self._cluster_to_fdc_ids = {
-            cluster: frozenset([self.fdc_ingredients[idx].fdc_id for idx in indices])
             for cluster, indices in self._cluster_to_index.items()
         }
 

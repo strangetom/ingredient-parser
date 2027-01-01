@@ -67,7 +67,6 @@ class BM25:
         self.avgdl = 0
         self.doc_len: list[int] = []
         self.corpus: list[FDCIngredient] = fdc_ingredients
-        self._fdc_id_to_index = {fdc.fdc_id: i for i, fdc in enumerate(self.corpus)}
         # postings maps token to the documents that contain it and, for each containing
         # document, the contribution of that token to the score for that document.
         # The document indices and score contributions are stored as np.ndarrays.
