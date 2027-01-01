@@ -278,6 +278,38 @@ class uSIF:
             )
             return np.mean(weighted, axis=0)
 
+    def _query_similarities(self, tokens: list[IngredientToken]) -> np.ndarray:
+        """Compute the cosine similarity between the vector for the input tokens and all
+        FDC ingredients.
+
+        Parameters
+        ----------
+        tokens : list[IngredientToken]
+            List of tokens.
+
+        Returns
+        -------
+        np.ndarray
+            Array of cosine similarity values for each unique FDC vector.
+
+        Raises
+        ------
+        ValueError
+            Raised if none of the input tokens are in the embeddings.
+        """
+        vec = self._embed(
+            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
+        )
+
+        if not np.any(vec):
+            raise ValueError(f"No tokens in embeddings for {tokens}.")
+
+        norm = np.linalg.norm(vec)
+        if norm > 0:
+            return self._unique_unit_vectors @ (vec / norm)
+
+        return np.zeros(len(self._unique_unit_vectors))
+
     def rank_matches(
         self,
         tokens: list[IngredientToken],
@@ -307,24 +339,9 @@ class uSIF:
         -------
         list[FDCIngredientMatch]
             Scored FDC ingredients, sorted by best (smallest) first.
-
-        Raises
-        ------
-        ValueError
-            Raised the vector for input comprises zeros.
-            i.e. none of the tokens are in the embeddings.
         """
-        vec = self._embed(
-            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
-        )
-        if not np.any(vec):
-            raise ValueError(f"No tokens in embeddings for {tokens}.")
-        norm = np.linalg.norm(vec)
-
-        if norm > 0:
-            unique_scores = 1.0 - self._unique_unit_vectors @ (vec / norm)
-        else:
-            unique_scores = np.ones(len(self._unique_unit_vectors))
+        unique_similarities = self._query_similarities(tokens)
+        unique_scores = 1.0 - unique_similarities
 
         # If constrained_fdc_indices is provided, constrain the ranking to only
         # consider these indices.
@@ -397,16 +414,9 @@ class uSIF:
             Raised the vector for input comprises zeros.
             i.e. none of the tokens are in the embeddings.
         """
-        vec = self._embed(
-            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
-        )
-        if not np.any(vec):
-            raise ValueError(f"No tokens in embeddings for {tokens}.")
-        norm = vec / np.linalg.norm(vec)
-
         # Calculate the cosine similarity between the vector for the input tokens
         # and every FDC ingredient.
-        similarities = (self._unique_unit_vectors @ norm)[self._row_to_unique]
+        similarities = self._query_similarities(tokens)[self._row_to_unique]
 
         # Take the top 4 cosine similarity scores for FDC ingredients in each cluster
         # and average them.
