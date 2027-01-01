@@ -364,6 +364,21 @@ def load_verb_lexicon(base_path: Path) -> set[str]:
         return set(f.read().splitlines())
 
 
+def load_single_tag_lexicon(base_path: Path) -> dict[str, str]:
+    """Load lexicon of tokens that always have a single tag from file.
+
+    Each line of the lexicon is a comma separated token and tag.
+
+    Returns
+    -------
+    dict[str, str]
+        Dict of {token: tag} pairs.
+    """
+    with open(base_path / "single_tag_lexicon.txt") as f:
+        pairs = [line.split(",") for line in f.read().splitlines()]
+        return {token: tag for token, tag in pairs}
+
+
 def fix_hyphen_style_tags(tokens: list[str], tags: list[str]) -> list[str]:
     """Force tag for hyphenated words ending in "-style" to JJ.
 
@@ -416,6 +431,10 @@ def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
         # e.g. 2 (15 ounce) cans cut yams, drained (reserve liquid),
         # "reserve" is tagged as NN instead of VB.
         ("reserve", "liquid"): ["VB", "NN"],
+        # e.g. "3 pounds beef round or sirloin"
+        ("beef", "round"): ["NN", "NN"],
+        # e.g. "1 1/2 pounds top round or sirloin"
+        ("top", "round"): ["NN", "NN"],
     }
 
     corrected_tags = []
@@ -433,6 +452,36 @@ def fix_token_pair_tags(tokens: list[str], tags: list[str]) -> list[str]:
         else:
             corrected_tags.append(tags[idx])
             idx += 1
+
+    return corrected_tags
+
+
+def fix_single_token_tags(
+    tokens: list[str], tags: list[str], single_tag_lexicon: dict[str, str]
+) -> list[str]:
+    """Fix tags for incorrectly tagged tokens that always have a single tag, regardless
+    of context.
+
+    Parameters
+    ----------
+    tokens : list[str]
+        Ingredient sentence tokens.
+    tags : list[str]
+        Ingredient sentence tags
+    single_tag_lexicon : dict[str, str]
+        Dict of {token: tag} pairs for single tokens that always have the same tag.
+
+    Returns
+    -------
+    list[str]
+        Corrected tags for sentence.
+    """
+    corrected_tags = []
+    for token, tag in zip(tokens, tags):
+        if token in single_tag_lexicon:
+            corrected_tags.append(single_tag_lexicon[token])
+        else:
+            corrected_tags.append(tag)
 
     return corrected_tags
 
@@ -460,6 +509,7 @@ if __name__ == "__main__":
     normalized = list(normalized)
 
     pp_verb_lexicon = load_verb_lexicon(base_path)
+    single_tag_lexicon = load_single_tag_lexicon(base_path)
     unknown_pp_verb_log = defaultdict(list)
 
     spacy.require_gpu()
@@ -513,6 +563,7 @@ if __name__ == "__main__":
             )
         tags = fix_hyphen_style_tags(tokens, tags)
         tags = fix_token_pair_tags(tokens, tags)
+        tags = fix_single_token_tags(tokens, tags, single_tag_lexicon)
 
         training_data.append((original_sentence, tokens, tags, deps))
 
