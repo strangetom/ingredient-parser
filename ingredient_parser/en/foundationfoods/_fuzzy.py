@@ -135,7 +135,9 @@ class FuzzyEmbeddingMatcher:
         ingred_membership = 0.0
         fdc_membership = 0.0
 
-        token_union = set(ingredient_tokens) | set(fdc_tokens)
+        # Use a dict here instead of a set to ensure order is consistent across multiple
+        # calls with the same arguments.
+        token_union = dict.fromkeys([*ingredient_tokens, *fdc_tokens])
         for token in token_union:
             token_ingred_score = 0.0
             token_fdc_score = 0.0
