@@ -2,7 +2,7 @@
 
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import fsum, sqrt
 from statistics import stdev
 from typing import Literal
@@ -112,8 +112,7 @@ def match_foundation_foods(
     if prepared_token_tokens in FOUNDATION_FOOD_OVERRIDES:
         logger.debug("Returning FDC ingredient from override list.")
         match = FOUNDATION_FOOD_OVERRIDES[prepared_token_tokens]
-        match.name_index = name_idx
-        return match
+        return replace(match, name_index=name_idx)
 
     # Determine if there any of the normalised tokens are in the embeddings model.
     # If not, we will skip the semantic (embeddings based) rankers.
