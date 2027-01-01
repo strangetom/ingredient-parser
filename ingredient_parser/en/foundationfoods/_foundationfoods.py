@@ -228,6 +228,12 @@ def match_foundation_foods(
 
     if best_match.score < 0.95 and 0 < top_pc_diff <= TOP_PC_DIFF_THRESHOLD:
         logger.debug("No FDC ingredients found with good enough match.")
+        logger.debug(
+            "Rejected matches:\n%s",
+            "\n".join(
+                [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+            ),
+        )
         return None
 
     if top_pc_diff == 0:
@@ -241,6 +247,12 @@ def match_foundation_foods(
                 "Top score shared by %d FDC entries therefore cannot determine match.",
                 matches_with_top_score,
             )
+            logger.debug(
+                "Rejected matches:\n%s",
+                "\n".join(
+                    [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+                ),
+            )
             return None
 
     match_quality = determine_match_quality(best_match, usif_matches, fuzzy_matches)
@@ -249,6 +261,12 @@ def match_foundation_foods(
             "Rejected best match of '%s' because %s.",
             best_match.fdc.description,
             match_quality.reason,
+        )
+        logger.debug(
+            "Rejected matches:\n%s",
+            "\n".join(
+                [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+            ),
         )
         return None
 
@@ -284,7 +302,7 @@ def filter_fdc_ingredients(
         None if unconstrained.
     """
     usif = get_usif_ranker()
-    clusters = usif.cluster_similarity(tokens)
+    clusters = usif.cluster_similarity(tokens, nouns_only=True)
 
     # If the relative difference between the first and second cluster is > 10%, then
     # we are quite confident in the top cluster, but return top 2.
