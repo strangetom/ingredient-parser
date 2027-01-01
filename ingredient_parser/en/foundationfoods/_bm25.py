@@ -156,7 +156,7 @@ class BM25:
         if fdc_ids is None:
             candidates = np.flatnonzero(shares_noun)
         else:
-            permitted_indices = np.fromiter(
+            candidate_indices = np.fromiter(
                 (
                     self._fdc_id_to_index[fdc_id]
                     for fdc_id in fdc_ids
@@ -164,8 +164,9 @@ class BM25:
                 ),
                 dtype=np.intp,
             )
-            candidates = permitted_indices[
-                np.flatnonzero(shares_noun[permitted_indices])
+            candidate_indices.sort()
+            candidates = candidate_indices[
+                np.flatnonzero(shares_noun[candidate_indices])
             ]
 
         if candidates.size == 0:
