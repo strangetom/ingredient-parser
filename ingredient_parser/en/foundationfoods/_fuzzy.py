@@ -189,13 +189,14 @@ class FuzzyEmbeddingMatcher:
         if fdc_ids is None:
             fdc_ids = set(self.fdc_vector_cache.keys())
 
+        ingredient_tokens = [t.token for t in tokens]
         token_vectors = np.array([self._get_vector(t.token) for t in tokens])
 
         scored = []
         for fdc_id in fdc_ids:
             fdc_embedding = self.fdc_vector_cache[fdc_id]
             score = self._fuzzy_document_distance(
-                [t.token for t in tokens],
+                ingredient_tokens,
                 fdc_embedding.fdc.embedding_tokens,
                 token_vectors,
                 fdc_embedding.vectors,
