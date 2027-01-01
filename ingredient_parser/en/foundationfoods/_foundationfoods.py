@@ -103,7 +103,7 @@ def match_foundation_foods(
         return None
 
     logger.debug("Matching FDC ingredient for ingredient name tokens: %s", tokens)
-    prepared_tokens = list(prepare_tokens(tuple(name_tokens)))
+    prepared_tokens = prepare_tokens(tuple(name_tokens))
     if not prepared_tokens:
         logger.debug("Ingredient name has no tokens valid for matching.")
         return None
@@ -119,7 +119,9 @@ def match_foundation_foods(
     # Determine if there any of the normalised tokens are in the embeddings model.
     # If not, we will skip the semantic (embeddings based) rankers.
     embeddings = load_embeddings_model()
-    normalised_embeddings_tokens = [t for t in prepared_tokens if t.token in embeddings]
+    normalised_embeddings_tokens = tuple(
+        t for t in prepared_tokens if t.token in embeddings
+    )
     has_token_in_embeddings = len(normalised_embeddings_tokens) > 0
     if not has_token_in_embeddings:
         logger.debug(
@@ -145,8 +147,8 @@ def match_foundation_foods(
         and len(set(prepared_token_tokens) & NON_RAW_FOOD_VERB_STEMS) == 0
     ):
         logger.debug("Biasing tokens towards raw FDC ingredients.")
-        prepared_tokens.append(IngredientToken("raw", "JJ"))
-        normalised_embeddings_tokens.append(IngredientToken("raw", "JJ"))
+        prepared_tokens += (IngredientToken("raw", "JJ"),)
+        normalised_embeddings_tokens += (IngredientToken("raw", "JJ"),)
 
     bm25 = get_bm25_ranker()
     bm25_matches = bm25.rank_matches(
@@ -261,7 +263,7 @@ def match_foundation_foods(
 
 
 def filter_fdc_ingredients(
-    tokens: list[IngredientToken],
+    tokens: tuple[IngredientToken, ...],
 ) -> tuple[set[str], np.ndarray | None]:
     """Filter FDC ingredients to those belonging to similar clusters.
 
@@ -270,7 +272,7 @@ def filter_fdc_ingredients(
 
     Parameters
     ----------
-    tokens : list[IngredientToken]
+    tokens : tuple[IngredientToken, ...]
         Ingredient name tokens.
 
     Returns

@@ -278,7 +278,8 @@ class uSIF:
             )
             return np.mean(weighted, axis=0)
 
-    def _query_similarities(self, tokens: list[IngredientToken]) -> np.ndarray:
+    @lru_cache(maxsize=256)
+    def _query_similarities(self, tokens: tuple[IngredientToken]) -> np.ndarray:
         """Compute the cosine similarity between the vector for the input tokens and all
         FDC ingredients.
 
@@ -312,7 +313,7 @@ class uSIF:
 
     def rank_matches(
         self,
-        tokens: list[IngredientToken],
+        tokens: tuple[IngredientToken, ...],
         top_k: int,
         constrained_fdc_indices: np.ndarray | None = None,
     ) -> list[FDCIngredientMatch]:
@@ -327,8 +328,8 @@ class uSIF:
 
         Parameters
         ----------
-        tokens : list[IngredientToken]
-            List of tokens.
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
         top_k : int
             Number of highest ranking matches to return.
         constrained_fdc_indices : np.ndarray | None, optional
@@ -340,7 +341,7 @@ class uSIF:
         list[FDCIngredientMatch]
             Scored FDC ingredients, sorted by best (smallest) first.
         """
-        unique_similarities = self._query_similarities(tokens)
+        unique_similarities = self._query_similarities(tuple(tokens))
         unique_scores = 1.0 - unique_similarities
 
         # If constrained_fdc_indices is provided, constrain the ranking to only
@@ -380,7 +381,7 @@ class uSIF:
         return sorted_candidates
 
     def cluster_similarity(
-        self, tokens: list[IngredientToken], top_k: int = 4
+        self, tokens: tuple[IngredientToken, ...], top_k: int = 4
     ) -> list[tuple[str, float]]:
         """Calculate the cosine similarity scores for the input ingredient name to each
         FDC ingredient cluster.
@@ -396,8 +397,8 @@ class uSIF:
 
         Parameters
         ----------
-        tokens : list[IngredientToken]
-            List of tokens.
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
         top_k : int
             Number of most similar FDC ingredients to calculate the cluster similarity
             from.

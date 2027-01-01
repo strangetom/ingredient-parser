@@ -115,7 +115,7 @@ class BM25:
 
     def rank_matches(
         self,
-        tokens: list[IngredientToken],
+        tokens: tuple[IngredientToken, ...],
         top_k: int,
         constrained_fdc_indices: np.ndarray | None = None,
     ) -> list[FDCIngredientMatch]:
@@ -123,8 +123,8 @@ class BM25:
 
         Parameters
         ----------
-        tokens : list[IngredientToken]
-            List of tokens.
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
         top_k : int
             Number of highest ranking matches to return.
         constrained_fdc_indices : np.ndarray | None, optional

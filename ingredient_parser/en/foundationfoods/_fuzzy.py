@@ -169,13 +169,13 @@ class FuzzyEmbeddingMatcher:
         return 1 - res
 
     def rank_matches(
-        self, tokens: list[IngredientToken], fdc_ids: set[int] | None = None
+        self, tokens: tuple[IngredientToken, ...], fdc_ids: set[int] | None = None
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
         Parameters
         ----------
-        tokens : list[IngredientToken]
+        tokens : tuple[IngredientToken, ...]
             Tokens for ingredient name, prepared for use with embeddings.
         fdc_ids : set[int] | None, optional
             Optional list of FDC IDs to limit the scoring to.
