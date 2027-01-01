@@ -295,7 +295,7 @@ def filter_fdc_ingredients(
         selected_clusters = {cluster for cluster, _ in clusters[:2]}
         return selected_clusters, usif.get_indices_for_clusters(selected_clusters)
 
-    # If the standard deviation of the top 5 clusters is greater than 0.03, return top
+    # If the standard deviation of the top 10 clusters is greater than 0.03, return top
     # 5 clusters, otherwise return all clusters.
     std = stdev([score for _, score in clusters[:10]])
     if std > 0.03:
@@ -306,7 +306,7 @@ def filter_fdc_ingredients(
         selected_clusters = {cluster for cluster, _ in clusters[:5]}
         return selected_clusters, usif.get_indices_for_clusters(selected_clusters)
 
-    logger.debug("FDC ingredient search is constrained.")
+    logger.debug("FDC ingredient search is unconstrained.")
     return set(), None
 
 

@@ -333,8 +333,8 @@ class uSIF:
         else:
             unique_scores = np.ones(len(self._unique_unit_vectors))
 
-        # If fdc_ids is provided, create a mask for the excluded FDC ingredients and use
-        # that to force their scores to +inf.
+        # If constrained_fdc_indices is provided, constrain the ranking to only
+        # consider these indices.
         if constrained_fdc_indices is not None:
             # Expand score array so that there is a score for each permitted FDC
             # ingredient.

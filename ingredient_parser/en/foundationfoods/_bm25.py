@@ -154,8 +154,9 @@ class BM25:
             if token.pos_tag.startswith("N"):
                 shares_noun[indices] = True
 
-        # Candidates are the FDC ingredients that share a noun with input tokens and
-        # have an fdc_id in the allowed set (if a set is provided).
+        # Constrain the candidates to just those that share a noun with ingredient name.
+        # If constrained_fdc_indices is provided, further constrain the ranking to only
+        # consider these indices that share a noun with the ingredient name.
         if constrained_fdc_indices is None:
             candidates = np.flatnonzero(shares_noun)
         else:
