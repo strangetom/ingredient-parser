@@ -101,7 +101,7 @@ def match_foundation_foods(
         return None
 
     logger.debug("Matching FDC ingredient for ingredient name tokens: %s", tokens)
-    prepared_tokens = prepare_tokens(tuple(name_tokens))
+    prepared_tokens = list(prepare_tokens(tuple(name_tokens)))
     if not prepared_tokens:
         logger.debug("Ingredient name has no tokens valid for matching.")
         return None
@@ -280,7 +280,7 @@ def filter_fdc_ingredients(
     clusters = usif.cluster_similarity(tokens)
 
     # If the relative difference between the first and second cluster is > 10%, then
-    # we are quite confident in the top cluster, but return top 3.
+    # we are quite confident in the top cluster, but return top 2.
     relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
     if relative_diff > 0.1:
         logger.debug(
