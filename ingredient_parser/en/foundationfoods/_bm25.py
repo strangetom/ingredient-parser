@@ -187,7 +187,7 @@ def get_bm25_ranker() -> BM25:
 
     Returns
     -------
-    uSIF
+    BM25
         Instantiation BM25 object.
     """
     logger.debug("Initializing BM25 ranker.")

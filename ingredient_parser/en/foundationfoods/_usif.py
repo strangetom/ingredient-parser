@@ -365,7 +365,7 @@ class uSIF:
             ]
             return sorted_candidates
 
-        # Fall through to this path is fdc_ids=None.
+        # Fall through to this path is constrained_fdc_indices=None.
         # Expand score array so that there is a score for each FDC ingredient.
         scores = unique_scores[self._row_to_unique]
 
