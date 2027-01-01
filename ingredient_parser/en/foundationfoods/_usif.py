@@ -61,6 +61,9 @@ class uSIF:
         self.embeddings_dimension: int = embeddings.dimension
 
         self.fdc_ingredients: list[FDCIngredient] = fdc_ingredients
+        self._fdc_id_to_index = {
+            fdc.fdc_id: i for i, fdc in enumerate(self.fdc_ingredients)
+        }
         self.token_prob: dict[str, float] = self._estimate_token_probability(
             self.fdc_ingredients
         )
@@ -81,7 +84,7 @@ class uSIF:
 
         self._build_vector_index(self._embed_fdc_ingredients())
 
-        # Generate a dict that maps cluster name to indices of self.fdc_ingredients.
+        # Generate dicts that map cluster name to indices of self.fdc_ingredients.
         self._cluster_to_index = defaultdict(list)
         for idx, fdc in enumerate(self.fdc_ingredients):
             self._cluster_to_index[fdc.cluster].append(idx)
@@ -327,29 +330,52 @@ class uSIF:
         else:
             unique_scores = np.ones(len(self._unique_unit_vectors))
 
-        # Expand score array so that there is a score for each FDC ingredient.
-        scores = unique_scores[self._row_to_unique]
-
         # If fdc_ids is provided, create a mask for the excluded FDC ingredients and use
         # that to force their scores to +inf.
         if fdc_ids is not None:
-            excluded = np.array(
-                [fdc.fdc_id not in fdc_ids for fdc in self.fdc_ingredients]
+            # Create array of indices for FDC ingredients corresponding to input
+            # fdc_ids.
+            candidate_indices = np.fromiter(
+                (
+                    self._fdc_id_to_index[fdc_id]
+                    for fdc_id in fdc_ids
+                    if fdc_id in self._fdc_id_to_index
+                ),
+                dtype=np.intp,
             )
-            scores[excluded] = np.inf
+            # Sort to ensure indices are in the same order as self.fdc_ingredients,
+            # because the input fdc_ids is a set.
+            candidate_indices.sort()
+            # Expand score array so that there is a score for each *filtered* FDC
+            # ingredient.
+            scores = unique_scores[self._row_to_unique[candidate_indices]]
+            # To avoid sorting the scores for every FDC ingredient, find the score of
+            # the match at the top_kth position, then only sort scores less than or
+            # equal to that. Because there are 11,000+ FDC ingredients, the effect of
+            # this optimisation is quite substantial.
+            order = top_k_indices(scores, top_k, bigger_is_better=False)
+
+            sorted_candidates = [
+                FDCIngredientMatch(
+                    fdc=self.fdc_ingredients[candidate_indices[idx]],
+                    score=float(scores[idx]),
+                )
+                for idx in order
+            ]
+            return sorted_candidates
+
+        # Fall through to this path is fdc_ids=None.
+        # Expand score array so that there is a score for each FDC ingredient.
+        scores = unique_scores[self._row_to_unique]
 
         # To avoid sorting the scores for every FDC ingredient, find the score of the
         # match at the top_kth position, then only sort scores less than or equal to
         # that. Because there are 11,000+ FDC ingredients, the effect of this
         # optimisation is quite substantial.
         order = top_k_indices(scores, top_k, bigger_is_better=False)
-
-        # If fdc_ids is provided, only return FDC ingredients with an fdc_id in that
-        # set.
         sorted_candidates = [
             FDCIngredientMatch(fdc=self.fdc_ingredients[idx], score=float(scores[idx]))
             for idx in order
-            if (fdc_ids is None or self.fdc_ingredients[idx].fdc_id in fdc_ids)
         ]
         return sorted_candidates
 

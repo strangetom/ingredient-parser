@@ -66,7 +66,8 @@ class BM25:
 
         self.avgdl = 0
         self.doc_len: list[int] = []
-        self.corpus: list[FDCIngredient] = []
+        self.corpus: list[FDCIngredient] = fdc_ingredients
+        self._fdc_id_to_index = {fdc.fdc_id: i for i, fdc in enumerate(self.corpus)}
         # postings maps token to the documents that contain it and, for each containing
         # document, the contribution of that token to the score for that document.
         # The document indices and score contributions are stored as np.ndarrays.
@@ -81,8 +82,6 @@ class BM25:
         """Calculates frequencies of terms in documents and in corpus.
         Also computes inverse document frequencies.
         """
-        self.corpus = fdc_ingredients
-
         # t2d maps each token to the documents that contain it and, for each containing
         # document, the frequency of the token within that document.
         t2d: dict[str, dict[int, int]] = {}
@@ -157,9 +156,17 @@ class BM25:
         if fdc_ids is None:
             candidates = np.flatnonzero(shares_noun)
         else:
-            permitted = np.array([fdc.fdc_id in fdc_ids for fdc in self.corpus])
-            permitted_candidates = np.logical_and(shares_noun, permitted)
-            candidates = np.flatnonzero(permitted_candidates)
+            permitted_indices = np.fromiter(
+                (
+                    self._fdc_id_to_index[fdc_id]
+                    for fdc_id in fdc_ids
+                    if fdc_id in self._fdc_id_to_index
+                ),
+                dtype=np.intp,
+            )
+            candidates = permitted_indices[
+                np.flatnonzero(shares_noun[permitted_indices])
+            ]
 
         if candidates.size == 0:
             logger.debug(
