@@ -131,8 +131,39 @@ The foundation food matching process can sometimes struggle with simple ingredie
 
 A list of overrides that map simple of ingredient names to the relevant :abbr:`FDC (Food Data Central)` entry is used to ensure a correct match for these cases.
 
-3. Rank using BM25 matcher
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+3. Categorize tokens and filter :abbr:`FDC (Food Data Central)` entries
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+All of the :abbr:`FDC (Food Data Central)` entries have been assigned to a cluster.
+This is similar in concept to the :abbr:`FDC (Food Data Central)` category, but it is applied consistently across all the entries (which the :abbr:`FDC (Food Data Central)` categories are not).
+
+If any of the ingredient name tokens are in the embeddings, we determine which clusters of :abbr:`FDC (Food Data Central)` entries are closest to the ingredient name and filter the :abbr:`FDC (Food Data Central)` entries to those in the clusters.
+The number of clusters selected depends on the difference in similarity between the most similar cluster the ingredient name and the other clusters.
+In case none of the clusters are clearly more similar than any others, no filtering is done and the subsequent ranking calculations is done against the complete set of :abbr:`FDC (Food Data Central)` entries.
+
+.. code:: python
+
+    >>> from ingredient_parser.en.foundationfoods._usif import get_usif_ranker
+    >>> usif = get_usif_ranker()
+    >>> clusters = usif.cluster_similarity(["red", "pepper"])
+    >>> for cluster, score in clusters[:5]:
+            print(f"{score:.4f}: {cluster}")
+
+        0.9502: Sweet peppers
+        0.8784: Other vegetables
+        0.8505: Chilli peppers
+        0.8289: Alliums
+        0.8092: Leafy vegetables
+
+By filtering the :abbr:`FDC (Food Data Central)` entries to those in the most similar clusters, the accuracy of the results is improved by excluding unrelated :abbr:`FDC (Food Data Central)` entries that may share similar tokens, or tokens with similar meanings.
+
+.. note::
+
+    This cluster similarity process uses the :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` embeddings, so can only be done if the ingredient name has at least one token in the embeddings.
+
+
+4. Rank using BM25 ranker
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A ranking technique called Best Matching 25 [#Robertson]_ is used rank the :abbr:`FDC (Food Data Central)` entries in order of relevance.
 This technique calculates a similarity score between a query and a document and uses the term frequency and inverse document frequency to estimate the relative importance of each token.
@@ -161,8 +192,8 @@ To avoid BM25 ranking :abbr:`FDC (Food Data Central)` entries highly where they 
     The scores produced by BM25 have an arbitrary value, where a bigger number means more similar.
     This means that scores cannot be compared between different sets of rankings, only the relative values within a ranking are meaningful.
 
-4. Rank using :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` matcher
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+5. Rank using :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` ranker
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A semantic ranking technique called Unsupervised Smooth Inverse Frequency (uSIF) [#Ethayarajh]_ is used to rank the :abbr:`FDC (Food Data Central)` entries in order of relevance.
 This technique calculates an embedding vector for a sentence from the weighted vectors of the words, where the weight is proportional to the probability of encountering the word (related to the inverse frequency of the word).
@@ -215,7 +246,7 @@ These weights are specific to each :abbr:`FDC (Food Data Central)` entry and are
     Each score is a value between 0 and 1, where a smaller number means more similar.
 
 
-5. Check for agreement of best result
+6. Check for agreement of best result
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To avoid the further computation of the score fusion (and potentially another ranking technique), the top result from the BM25 and :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` rankers are checked to see if they are the same.
@@ -227,7 +258,7 @@ If they are the same, then that top result is returned and the remaining process
     This is particularly likely for the BM25 ranker, as seen above.
 
 
-6. Check :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` and BM25 alignment
+7. Check :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` and BM25 alignment
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The fuzzy document distance technique described below is another semantic ranking technique, but it has the downside of being significantly more computationally expensive and therefore slow than the :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` and BM25 techniques.
@@ -240,7 +271,7 @@ The alignment of the :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` and BM
 This calculates a score between 1 (identical rankings) and 0 (disjoint rankings).
 A score below the set threshold triggers the use of the fuzzy document distance ranker.
 
-7. Score using Fuzzy ranker
+8. Score using Fuzzy ranker
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The fuzzy document distance metric is described in [#Morales]_ and is also used rank the :abbr:`FDC (Food Data Central)` entries in order of relevance.
@@ -267,7 +298,7 @@ The results using this approach are easier to reason about than the result from 
 
     Each score for the fuzzy document distance is a value between 0 and 1, where a smaller number means more similar.
 
-8. Fuse results
+9. Fuse results
 ~~~~~~~~~~~~~~~
 
 To obtain the best matching :abbr:`FDC (Food Data Central)` entry, the rankings from the two (or three) ranking techniques are fused together using Distribution-Based Score Fusion [#Mazzeschi]_.
@@ -305,7 +336,7 @@ This helps avoid the really poorly matching :abbr:`FDC (Food Data Central)` entr
     In the example, because the :abbr:`uSIF (Unsupervised Smooth Inverse Frequency)` and BM25 rankers had good alignment, the fuzzy document distance ranker was not used (and therefore has a confidence of 0).
 
 
-9. Check if the best result is significant
+10. Check if the best result is significant
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To avoid return an :abbr:`FDC (Food Data Central)` entry that is in reality a poor match but the processing described considers a good match, the significance of the confidence is checked.

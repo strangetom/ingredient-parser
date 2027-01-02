@@ -2,9 +2,12 @@
 
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import fsum, sqrt
+from statistics import stdev
 from typing import Literal
+
+import numpy as np
 
 from ingredient_parser.en._loaders import load_embeddings_model
 from ingredient_parser.en.foundationfoods._ff_dataclasses import (
@@ -16,8 +19,8 @@ from ...dataclasses import FoundationFood
 from ._bm25 import get_bm25_ranker
 from ._ff_constants import (
     FOUNDATION_FOOD_OVERRIDES,
-    NON_RAW_FOOD_NOUN_STEMS,
     NON_RAW_FOOD_VERB_STEMS,
+    RAW_FOOD_CONTAINING_CLUSTERS,
 )
 from ._ff_dataclasses import IngredientToken
 from ._ff_utils import (
@@ -108,37 +111,51 @@ def match_foundation_foods(
         logger.debug("Prepared tokens: %s.", prepared_tokens)
 
     prepared_token_tokens = tuple([t.token for t in prepared_tokens])
-
     if prepared_token_tokens in FOUNDATION_FOOD_OVERRIDES:
         logger.debug("Returning FDC ingredient from override list.")
         match = FOUNDATION_FOOD_OVERRIDES[prepared_token_tokens]
-        match.name_index = name_idx
-        return match
+        return replace(match, name_index=name_idx)
 
     # Determine if there any of the normalised tokens are in the embeddings model.
     # If not, we will skip the semantic (embeddings based) rankers.
     embeddings = load_embeddings_model()
-    normalised_embeddings_tokens = [t for t in prepared_tokens if t.token in embeddings]
+    normalised_embeddings_tokens = tuple(
+        t for t in prepared_tokens if t.token in embeddings
+    )
     has_token_in_embeddings = len(normalised_embeddings_tokens) > 0
     if not has_token_in_embeddings:
         logger.debug(
             "Skipping semantic rankers (uSIF, Fuzzy) because ingredient name "
             "does not contain any tokens present in the embeddings model."
         )
+        clusters = set()
+        filtered_fdc_ingredient_idxs = None
+    else:
+        # Since there are tokens in the embeddings, use uSIF to filter the FDC
+        # ingredients to likely candidates.
+        clusters, filtered_fdc_ingredient_idxs = filter_fdc_ingredients(
+            normalised_embeddings_tokens
+        )
+        if filtered_fdc_ingredient_idxs is not None:
+            logger.debug(
+                "Searching %d FDC ingredients.", filtered_fdc_ingredient_idxs.size
+            )
 
     # Bias the results towards selecting the raw version of a FDC ingredient, but
     # only if the ingredient name tokens don't already include a verb or noun that
     # indicates the food is not raw (e.g. cooked)
     if (
-        len(set(prepared_token_tokens) & NON_RAW_FOOD_VERB_STEMS) == 0
-        and len(set(prepared_token_tokens) & NON_RAW_FOOD_NOUN_STEMS) == 0
+        len(clusters & RAW_FOOD_CONTAINING_CLUSTERS) > 0
+        and len(set(prepared_token_tokens) & NON_RAW_FOOD_VERB_STEMS) == 0
     ):
         logger.debug("Biasing tokens towards raw FDC ingredients.")
-        prepared_tokens.append(IngredientToken("raw", "JJ"))
-        normalised_embeddings_tokens.append(IngredientToken("raw", "JJ"))
+        prepared_tokens += (IngredientToken("raw", "JJ"),)
+        normalised_embeddings_tokens += (IngredientToken("raw", "JJ"),)
 
     bm25 = get_bm25_ranker()
-    bm25_matches = bm25.rank_matches(prepared_tokens, TOP_K)
+    bm25_matches = bm25.rank_matches(
+        prepared_tokens, TOP_K, filtered_fdc_ingredient_idxs
+    )
 
     if not has_token_in_embeddings:
         if not bm25_matches:
@@ -150,13 +167,15 @@ def match_foundation_foods(
             text=best_match.fdc.description,
             confidence=1.0,
             fdc_id=best_match.fdc.fdc_id,
-            category=best_match.fdc.category,
+            category=best_match.fdc.fdc_category,
             data_type=best_match.fdc.data_type,
             name_index=name_idx,
         )
 
     u = get_usif_ranker()
-    usif_matches = u.rank_matches(normalised_embeddings_tokens, TOP_K)
+    usif_matches = u.rank_matches(
+        normalised_embeddings_tokens, TOP_K, filtered_fdc_ingredient_idxs
+    )
 
     # Check if both BM25 and uSIF agree on the top result. If they do, return that and
     # avoid any further processing.
@@ -168,7 +187,7 @@ def match_foundation_foods(
             text=fdc.description,
             confidence=1.0,
             fdc_id=fdc.fdc_id,
-            category=fdc.category,
+            category=fdc.fdc_category,
             data_type=fdc.data_type,
             name_index=name_idx,
         )
@@ -208,8 +227,15 @@ def match_foundation_foods(
     # select the first because fused_matches are already sorted in order of preferred
     # dataset.
     top_pc_diff = percent_difference(fused_matches[0].score, fused_matches[1].score)
+
     if best_match.score < 0.95 and 0 < top_pc_diff <= TOP_PC_DIFF_THRESHOLD:
         logger.debug("No FDC ingredients found with good enough match.")
+        logger.debug(
+            "Rejected matches:\n%s",
+            "\n".join(
+                [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+            ),
+        )
         return None
 
     if top_pc_diff == 0:
@@ -223,6 +249,12 @@ def match_foundation_foods(
                 "Top score shared by %d FDC entries therefore cannot determine match.",
                 matches_with_top_score,
             )
+            logger.debug(
+                "Rejected matches:\n%s",
+                "\n".join(
+                    [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+                ),
+            )
             return None
 
     match_quality = determine_match_quality(best_match, usif_matches, fuzzy_matches)
@@ -232,16 +264,81 @@ def match_foundation_foods(
             best_match.fdc.description,
             match_quality.reason,
         )
+        logger.debug(
+            "Rejected matches:\n%s",
+            "\n".join(
+                [f"{m.score:.4f}: {m.fdc.description}" for m in fused_matches[:10]]
+            ),
+        )
         return None
 
     return FoundationFood(
         text=best_match.fdc.description,
         confidence=best_match.score,  # Note: already rounded by fuse_results
         fdc_id=best_match.fdc.fdc_id,
-        category=best_match.fdc.category,
+        category=best_match.fdc.fdc_category,
         data_type=best_match.fdc.data_type,
         name_index=name_idx,
     )
+
+
+def filter_fdc_ingredients(
+    tokens: tuple[IngredientToken, ...],
+) -> tuple[set[str], np.ndarray | None]:
+    """Filter FDC ingredients to those belonging to similar clusters.
+
+    The selected clusters are those most similar to the input tokens. The number of
+    selected clusters depends on the similarity
+
+    Parameters
+    ----------
+    tokens : tuple[IngredientToken, ...]
+        Ingredient name tokens.
+
+    Returns
+    -------
+    tuple[set[str], np.nparray | None]
+        Set of clusters FDC ingredients have been constrained to.
+        If unconstrained this set if empty.
+        Array of indices corresponding to FDC ingredients in belonging to clusters, or
+        None if unconstrained.
+    """
+    usif = get_usif_ranker()
+    clusters = usif.cluster_similarity(tokens, nouns_only=True)
+
+    # If the relative difference between the first and second cluster is > 10%, then
+    # we are confident in the top cluster.
+    relative_diff = (clusters[0][1] - clusters[1][1]) / clusters[0][1]
+    if relative_diff > 0.1:
+        if relative_diff > 0.15:
+            # >15% is very confident, so just keep top.
+            selected = clusters[:1]
+        else:
+            # >10% is quite confident, so keep top 2.
+            selected = clusters[:2]
+
+        logger.debug(
+            "FDC ingredient search constrained to clusters: %s",
+            [f"{cluster} ({score:.4f})" for cluster, score in selected],
+        )
+        selected_clusters = {cluster for cluster, _ in selected}
+        return selected_clusters, usif.get_indices_for_clusters(selected_clusters)
+
+    # If the standard deviation of the top 10 clusters is greater than 0.03, this
+    # indicates there is a reasonable variation, so return top 5 clusters.
+    # Otherwise, the standard deviation indicates that the similarities are all too
+    # close, so do not constrain the search.
+    std = stdev([score for _, score in clusters[:10]])
+    if std > 0.03:
+        logger.debug(
+            "FDC ingredient search constrained to clusters: %s",
+            [f"{cluster} ({score:.4f})" for cluster, score in clusters[:5]],
+        )
+        selected_clusters = {cluster for cluster, _ in clusters[:5]}
+        return selected_clusters, usif.get_indices_for_clusters(selected_clusters)
+
+    logger.debug("FDC ingredient search is unconstrained.")
+    return set(), None
 
 
 def consistent_top_result(

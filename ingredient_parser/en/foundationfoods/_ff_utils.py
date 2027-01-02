@@ -308,11 +308,14 @@ def _prepare_token(token: str, pos_tag: str) -> tuple[IngredientToken, ...]:
 
 
 @lru_cache(maxsize=512)
-def prepare_tokens(tokens: tuple[IngredientToken, ...]) -> list[IngredientToken]:
+def prepare_tokens(tokens: tuple[IngredientToken, ...]) -> tuple[IngredientToken, ...]:
     """Prepare tokens for use with embeddings model.
 
     This involves obtaining the stem for the token and discarding tokens which are
     numeric, which are punctuation, or which are in STOP_WORDS.
+
+    A tuple is returned to avoid inadvertent modification of the return value, which
+    would also modify the cache.
 
     Parameters
     ----------
@@ -321,7 +324,7 @@ def prepare_tokens(tokens: tuple[IngredientToken, ...]) -> list[IngredientToken]
 
     Returns
     -------
-    list[IngredientToken]
+    tuple[IngredientToken, ...]
         Prepared tokens.
     """
     # Split tokens on hyphens
@@ -329,7 +332,7 @@ def prepare_tokens(tokens: tuple[IngredientToken, ...]) -> list[IngredientToken]
     for token, tag in tokens:
         prepared_tokens.extend(_prepare_token(token, tag))
 
-    return normalise_spelling(prepared_tokens)
+    return tuple(normalise_spelling(prepared_tokens))
 
 
 @lru_cache
@@ -364,7 +367,8 @@ def load_fdc_ingredients() -> list[FDCIngredient]:
                         fdc_id=int(row["fdc_id"]),
                         data_type=row["data_type"],
                         description=row["description"],
-                        category=row["category"],
+                        fdc_category=row["fdc_category"],
+                        cluster=row["cluster"],
                         tokens=tokenized_description.tokens,
                         pos_tags=tokenized_description.pos_tags,
                         embedding_tokens=tokenized_description.embedding_tokens,

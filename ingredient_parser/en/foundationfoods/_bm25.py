@@ -66,7 +66,7 @@ class BM25:
 
         self.avgdl = 0
         self.doc_len: list[int] = []
-        self.corpus: list[FDCIngredient] = []
+        self.corpus: list[FDCIngredient] = fdc_ingredients
         # postings maps token to the documents that contain it and, for each containing
         # document, the contribution of that token to the score for that document.
         # The document indices and score contributions are stored as np.ndarrays.
@@ -81,8 +81,6 @@ class BM25:
         """Calculates frequencies of terms in documents and in corpus.
         Also computes inverse document frequencies.
         """
-        self.corpus = fdc_ingredients
-
         # t2d maps each token to the documents that contain it and, for each containing
         # document, the frequency of the token within that document.
         t2d: dict[str, dict[int, int]] = {}
@@ -116,16 +114,22 @@ class BM25:
             self.postings[token] = (indices, contribution)
 
     def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int
+        self,
+        tokens: tuple[IngredientToken, ...],
+        top_k: int,
+        constrained_fdc_indices: np.ndarray | None = None,
     ) -> list[FDCIngredientMatch]:
         """Rank and score FDC Ingredients according to closest match to tokens.
 
         Parameters
         ----------
-        tokens : list[IngredientToken]
-            List of tokens.
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
         top_k : int
             Number of highest ranking matches to return.
+        constrained_fdc_indices : np.ndarray | None, optional
+            Array of indices of FDC ingredients to constrain ranking to.
+            If not provided, all FDC ingredients are ranked.
 
         Returns
         -------
@@ -149,8 +153,16 @@ class BM25:
             if token.pos_tag.startswith("N"):
                 shares_noun[indices] = True
 
-        # Candidates are the FDC ingredients that share a noun with input tokens.
-        candidates = np.flatnonzero(shares_noun)
+        # Constrain the candidates to just those that share a noun with ingredient name.
+        # If constrained_fdc_indices is provided, further constrain the ranking to only
+        # consider these indices that share a noun with the ingredient name.
+        if constrained_fdc_indices is None:
+            candidates = np.flatnonzero(shares_noun)
+        else:
+            candidates = constrained_fdc_indices[
+                np.flatnonzero(shares_noun[constrained_fdc_indices])
+            ]
+
         if candidates.size == 0:
             logger.debug(
                 "BM25 ranker found no FDC entries that had a noun "
@@ -175,7 +187,7 @@ def get_bm25_ranker() -> BM25:
 
     Returns
     -------
-    uSIF
+    BM25
         Instantiation BM25 object.
     """
     logger.debug("Initializing BM25 ranker.")

@@ -193,6 +193,12 @@ class PostProcessor:
         self.foundation_foods = foundation_foods
         self.consumed = []
 
+        # Attribute to store the (token, tag) pairs that comprise each name before
+        # they're passed to match_foundation_foods or converted to an IngredientText
+        # object.
+        # This exists as a hook for developing new functionality.
+        self._name_tokens_tags: list[list[tuple[str, str]]] = []
+
     def __repr__(self) -> str:
         """__repr__ method.
 
@@ -251,6 +257,7 @@ class PostProcessor:
                     name_pos = [
                         (t.text, t.pos_tag) for t in self.tokens if t.label == "NAME"
                     ]
+                    self._name_tokens_tags.append(name_pos)
                     name_tokens, pos_tags = zip(*name_pos)
                     if ff := match_foundation_foods(
                         list(name_tokens), list(pos_tags), 0
@@ -713,6 +720,7 @@ class PostProcessor:
                     # name.
                     tokens = [self.tokens[i].text for i in token_idx]
                     pos_tags = [self.tokens[i].pos_tag for i in token_idx]
+                    self._name_tokens_tags.append(list(zip(tokens, pos_tags)))
                     if ff := match_foundation_foods(tokens, pos_tags, len(names) - 1):
                         foundation_foods.append(ff)
 

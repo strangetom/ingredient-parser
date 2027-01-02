@@ -81,6 +81,15 @@ class uSIF:
 
         self._build_vector_index(self._embed_fdc_ingredients())
 
+        # Generate dicts that map cluster name to indices of self.fdc_ingredients.
+        self._cluster_to_index = defaultdict(list)
+        for idx, fdc in enumerate(self.fdc_ingredients):
+            self._cluster_to_index[fdc.cluster].append(idx)
+        self._cluster_slices = {
+            cluster: np.asarray(indices, dtype=np.intp)
+            for cluster, indices in self._cluster_to_index.items()
+        }
+
     def _estimate_token_probability(
         self, fdc_ingredients: list[FDCIngredient]
     ) -> dict[str, float]:
@@ -269,35 +278,94 @@ class uSIF:
             )
             return np.mean(weighted, axis=0)
 
-    def rank_matches(
-        self, tokens: list[IngredientToken], top_k: int
-    ) -> list[FDCIngredientMatch]:
-        """Rank and score FDC Ingredients according to closest match to tokens.
-
-        The score is the cosine distance, where smaller is better.
+    @lru_cache(maxsize=256)
+    def _query_similarities(self, tokens: tuple[IngredientToken]) -> np.ndarray:
+        """Compute the cosine similarity between the vector for the input tokens and all
+        FDC ingredients.
 
         Parameters
         ----------
         tokens : list[IngredientToken]
             List of tokens.
+
+        Returns
+        -------
+        np.ndarray
+            Array of cosine similarity values for each unique FDC vector.
+
+        Raises
+        ------
+        ValueError
+            Raised if none of the input tokens are in the embeddings.
+        """
+        vec = self._embed(
+            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
+        )
+
+        if not np.any(vec):
+            raise ValueError(f"No tokens in embeddings for {tokens}.")
+
+        norm = np.linalg.norm(vec)
+        if norm > 0:
+            return self._unique_unit_vectors @ (vec / norm)
+
+        return np.zeros(len(self._unique_unit_vectors))
+
+    def rank_matches(
+        self,
+        tokens: tuple[IngredientToken, ...],
+        top_k: int,
+        constrained_fdc_indices: np.ndarray | None = None,
+    ) -> list[FDCIngredientMatch]:
+        """Rank and score FDC Ingredients according to closest match to tokens.
+
+        The score is the cosine distance, where smaller is better.
+
+        .. important::
+
+            This function assumes that prepare_tokens has already been called on the
+            input tokens.
+
+        Parameters
+        ----------
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
         top_k : int
             Number of highest ranking matches to return.
+        constrained_fdc_indices : np.ndarray | None, optional
+            Array of indices of FDC ingredients to constrain ranking to.
+            If not provided, all FDC ingredients are ranked.
 
         Returns
         -------
         list[FDCIngredientMatch]
             Scored FDC ingredients, sorted by best (smallest) first.
         """
-        vec = self._embed(
-            [t.token for t in tokens], [t.pos_tag for t in tokens], [1] * len(tokens)
-        )
-        norm = np.linalg.norm(vec)
+        unique_similarities = self._query_similarities(tuple(tokens))
+        unique_scores = 1.0 - unique_similarities
 
-        if norm > 0:
-            unique_scores = 1.0 - self._unique_unit_vectors @ (vec / norm)
-        else:
-            unique_scores = np.ones(len(self._unique_unit_vectors))
+        # If constrained_fdc_indices is provided, constrain the ranking to only
+        # consider these indices.
+        if constrained_fdc_indices is not None:
+            # Expand score array so that there is a score for each permitted FDC
+            # ingredient.
+            scores = unique_scores[self._row_to_unique[constrained_fdc_indices]]
+            # To avoid sorting the scores for every FDC ingredient, find the score of
+            # the match at the top_kth position, then only sort scores less than or
+            # equal to that. Because there are 11,000+ FDC ingredients, the effect of
+            # this optimisation is quite substantial.
+            order = top_k_indices(scores, top_k, bigger_is_better=False)
 
+            sorted_candidates = [
+                FDCIngredientMatch(
+                    fdc=self.fdc_ingredients[constrained_fdc_indices[idx]],
+                    score=float(scores[idx]),
+                )
+                for idx in order
+            ]
+            return sorted_candidates
+
+        # Fall through to this path is constrained_fdc_indices=None.
         # Expand score array so that there is a score for each FDC ingredient.
         scores = unique_scores[self._row_to_unique]
 
@@ -306,12 +374,103 @@ class uSIF:
         # that. Because there are 11,000+ FDC ingredients, the effect of this
         # optimisation is quite substantial.
         order = top_k_indices(scores, top_k, bigger_is_better=False)
-
         sorted_candidates = [
             FDCIngredientMatch(fdc=self.fdc_ingredients[idx], score=float(scores[idx]))
             for idx in order
         ]
         return sorted_candidates
+
+    def cluster_similarity(
+        self,
+        tokens: tuple[IngredientToken, ...],
+        top_k: int = 4,
+        nouns_only: bool = False,
+    ) -> list[tuple[str, float]]:
+        """Calculate the cosine similarity scores for the input ingredient name to each
+        FDC ingredient cluster.
+
+        The score is determined by the mean of the top_k most similar FDC ingredients in
+        each cluster to the vector for the input tokens. Similarity is determined using
+        cosine similarity.
+
+        .. important::
+
+            This function assumes that prepare_tokens has already been called on the
+            input tokens.
+
+        Parameters
+        ----------
+        tokens : tuple[IngredientToken, ...]
+            Tuple of tokens.
+        top_k : int
+            Number of most similar FDC ingredients to calculate the cluster similarity
+            from.
+
+        Returns
+        -------
+        list[tuple[str, float]]
+            List of (cluster name, cosine similarity) pairs, ordered by most similar
+            first.
+
+        Raises
+        ------
+        ValueError
+            Raised the vector for input comprises zeros.
+            i.e. none of the tokens are in the embeddings.
+        """
+        if nouns_only and any(t.pos_tag.startswith("N") for t in tokens):
+            # We should only do this if there is a noun. If there isn't a noun, fallback
+            # to using all provided tokens.
+            # We need to be only passed tokens that are in the embeddings - raise
+            # exception if none of the nouns are in the embeddings.
+            tokens = tuple(t for t in tokens if t.pos_tag.startswith("N"))
+
+        # Calculate the cosine similarity between the vector for the input tokens
+        # and every FDC ingredient.
+        similarities = self._query_similarities(tokens)[self._row_to_unique]
+
+        # Take the top 4 cosine similarity scores for FDC ingredients in each cluster
+        # and average them.
+        scores = {}
+        for cluster, indices in self._cluster_slices.items():
+            top = similarities[indices]
+            if top.size > top_k:
+                # Get top_k largest values.
+                # .partition rearranges the array to the kth element is in the position
+                # it would be in the sorted array with everything smaller before it and
+                # everything larger after it (but unordered).
+                # We can then grab the last top_k values to get the top_k largest.
+                # This is much faster than sorting the entire array.
+                top.partition(top.size - top_k)
+                top = top[-top_k:]
+            scores[cluster] = float(top.sum()) / top.size
+
+        # Return (cluster, score) tuples in best first order.
+        return [
+            (cluster, float(score))
+            for cluster, score in sorted(
+                scores.items(), key=lambda item: item[1], reverse=True
+            )
+        ]
+
+    def get_indices_for_clusters(self, clusters: set[str]) -> np.ndarray:
+        """Return indices for FDC ingredient belonging to input clusters.
+
+        We return indices here (rather than FDC IDs) because each ranking technique
+        uses slicing to select only the ingredients that belonging to the clusters.
+        Therefore we can do this process once here.
+
+        Parameters
+        ----------
+        clusters : set[str]
+            Set of cluster names to return FDC IDs for.
+
+        Returns
+        -------
+        np.ndarray
+            Array of indices for FDC ingredients belonging to input clusters.
+        """
+        return np.sort(np.concatenate([self._cluster_slices[c] for c in clusters]))
 
 
 @lru_cache

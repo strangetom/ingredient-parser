@@ -30,54 +30,6 @@ FOUNDATION_FOOD_OVERRIDES: dict[tuple[str, ...], FoundationFood] = {
         "foundation_food",
         0,
     ),
-    ("butter",): FoundationFood(
-        "Butter, stick, unsalted",
-        1.0,
-        789828,
-        "Dairy and Egg Products",
-        "foundation_food",
-        0,
-    ),
-    ("all-purpos", "flour"): FoundationFood(
-        "Flour, wheat, all-purpose, unenriched, unbleached",
-        1.0,
-        790018,
-        "Cereal Grains and Pasta",
-        "foundation_food",
-        0,
-    ),
-    ("all", "purpos", "flour"): FoundationFood(
-        "Flour, wheat, all-purpose, unenriched, unbleached",
-        1.0,
-        790018,
-        "Cereal Grains and Pasta",
-        "foundation_food",
-        0,
-    ),
-    ("sugar",): FoundationFood(
-        "Sugar, NFS",
-        1.0,
-        2710257,
-        "Sugars and honey",
-        "survey_fndds_food",
-        0,
-    ),
-    ("caster", "sugar"): FoundationFood(
-        "Sugar, NFS",
-        1.0,
-        2710257,
-        "Sugars and honey",
-        "survey_fndds_food",
-        0,
-    ),
-    ("rice",): FoundationFood(
-        "Rice, cooked, NFS",
-        1.0,
-        2708402,
-        "Rice",
-        "survey_fndds_food",
-        0,
-    ),
     ("dill",): FoundationFood(
         "Dill weed, fresh",
         1.0,
@@ -86,6 +38,59 @@ FOUNDATION_FOOD_OVERRIDES: dict[tuple[str, ...], FoundationFood] = {
         "sr_legacy_food",
         0,
     ),
+}
+
+# Define list of FDC ingredient clusters where the ingredient contained within could be
+# raw. For many clusters, the ingredient cannot be raw so this lets us be more selective
+# when applying the raw bias.
+RAW_FOOD_CONTAINING_CLUSTERS = {
+    "Alliums",
+    "Beef",
+    "Berries",
+    "Brassicas",
+    # "Candied, pickled and coated fruits",
+    "Chilli peppers",
+    "Citrus fruits",
+    "Corn and starchy vegetables",
+    "Culinary herbs",
+    "Dried fruits",
+    "Eggs",
+    "Finfish",
+    "Fish roe",
+    "Fruits juices",
+    "Grapes",
+    "Green beans",
+    "Lamb, veal and game",
+    "Leafy vegetables",
+    "Marine mammals",
+    "Melons",
+    "Mixed vegetables",
+    "Mushrooms",
+    "Nuts and seeds",
+    "Olives",
+    "Organ meats",
+    "Other aquatic invertebrates",
+    "Other vegetables",
+    "Other/mixed fruits",
+    # "Pickled vegetables",
+    "Plantains",
+    "Pome fruits",
+    "Pork",
+    "Potatoes and tubers",
+    "Poultry",
+    "Reptiles and amphibians",
+    "Rhubarb",
+    "Root vegetables",
+    "Seaweed and algae",
+    "Shellfish",
+    "Spices",
+    "Sprouts",
+    "Squashes and pumpkins",
+    "Stone fruits",
+    "Sweet peppers",
+    "Tomatoes",
+    "Tropical fruits",
+    "Vegetable juices",
 }
 
 # Verb stems, the presence of which indicates the food is not raw and therefore should
@@ -147,29 +152,6 @@ NON_RAW_FOOD_VERB_STEMS = {
 }
 # Also include "raw" so we don't add if again if already present
 NON_RAW_FOOD_VERB_STEMS.add("raw")
-
-# Noun stems, for foods that are implicitly not raw and therefore should not be biased
-# towards a raw food.
-NON_RAW_FOOD_NOUN_STEMS = {
-    "bread",
-    "broth",
-    "butter",
-    "cream",
-    "custard",
-    "fat",
-    "ketchup",
-    "mayonnais",
-    "milk",
-    "oliv",
-    "oil",
-    "pasta",
-    "pure",  # puree/purée
-    "salt",
-    "sauce",
-    "stock",
-    "sugar",
-    "syrup",
-}
 
 # Tokens that indicate following words are negated.
 # NS = not specified.
